@@ -316,6 +316,23 @@ func checkAreaAnswer(t *testing.T, got map[string]any, id, kind string, speed, r
 	}
 }
 
+// A map WITHOUT traffic areas (every deployed map today) answers `areas: []`, never null: the OpenAPI
+// Fleet schema declares `areas` a required array (apis/openapi.yaml), and every fleet answer carries it.
+func TestTheFleetAnswerListsAnEmptyAreaArrayForAMapWithoutAreas(t *testing.T) {
+	a := newAPI(t, "R1")
+	rec := a.do("GET", "/fleets/AMR1", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET fleet = %d %s", rec.Code, rec.Body)
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+		t.Fatal(err)
+	}
+	if areas, ok := raw["areas"]; !ok || string(areas) != "[]" {
+		t.Fatalf("areas = %s (present=%v), want []", areas, ok)
+	}
+}
+
 func TestAPanicIsA500Problem(t *testing.T) {
 	h := ahttp.NewRouter(&ahttp.Server{Service: nil}, discardLogger)
 	rec := httptest.NewRecorder()

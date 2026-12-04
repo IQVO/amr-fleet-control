@@ -56,6 +56,59 @@ func TestTheFleetViewListsTheAreasWithTheRobotsInside(t *testing.T) {
 	}
 }
 
+// A map without traffic areas lists an empty, non-nil Areas slice: every surface publishes `areas: []`.
+func TestTheFleetViewOfAMapWithoutAreasIsAnEmptySlice(t *testing.T) {
+	h := newHarness(t, floor(t), nil)
+	f, err := h.svc.Fleet(ctx, "AMR1")
+	if err != nil || f.Areas == nil || len(f.Areas) != 0 {
+		t.Fatalf("areas = %#v %v, want an empty slice, never nil", f.Areas, err)
+	}
+}
+
+// A fleet row of ANOTHER map version is not rehydrated, as the unit of work's load: its reservations
+// belong to a map that was retired (canvas decision D14), so nobody is listed inside rather than a
+// stale holder - and a row naming an element the map no longer has is no error.
+func TestTheFleetViewIgnoresAFleetRowOfAnotherMapVersion(t *testing.T) {
+	h := newHarness(t, dockFloor(t), nil)
+	h.online("R1", "P1", 90)
+	h.online("R2", "P2", 90)
+	rec, found, err := h.fleets.Get(ctx, "AMR1")
+	if err != nil || !found {
+		t.Fatalf("fleet row = %+v %v %v", rec, found, err)
+	}
+	rec.MapVersion, rec.Reservations = "v0-retired", fleetmap.State{Nodes: map[string]string{"P1": "EMU/R1", "P2": "EMU/R2"}}
+	if err := h.fleets.Save(ctx, "AMR1", rec); err != nil {
+		t.Fatal(err)
+	}
+	f, err := h.svc.Fleet(ctx, "AMR1")
+	if err != nil {
+		t.Fatalf("Fleet on a row of a retired map version = %v", err)
+	}
+	if dock := areaOf(t, f, "DOCK"); dock.RobotsInside == nil || len(dock.RobotsInside) != 0 {
+		t.Fatalf("DOCK robots inside = %#v, want nobody (the row is of a retired map version)", dock.RobotsInside)
+	}
+	rec.Reservations = fleetmap.State{Nodes: map[string]string{"GONE": "EMU/R1"}}
+	if err := h.fleets.Save(ctx, "AMR1", rec); err != nil {
+		t.Fatal(err)
+	}
+	if f, err = h.svc.Fleet(ctx, "AMR1"); err != nil {
+		t.Fatalf("a retired row naming a dropped element must not fail the fleet view: %v", err)
+	}
+	if dock := areaOf(t, f, "DOCK"); len(dock.RobotsInside) != 0 {
+		t.Fatalf("DOCK robots inside = %#v, want nobody", dock.RobotsInside)
+	}
+	// The write side starts from the same empty map (its load has the same guard): the robots' next
+	// state reports re-reserve their nodes (hold), the row is saved under the current version again,
+	// and the view lists both holders.
+	h.report("R1", func(*robot.Report) {})
+	h.report("R2", func(*robot.Report) {})
+	f, err = h.svc.Fleet(ctx, "AMR1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkDockedAreas(t, f)
+}
+
 func checkDockedAreas(t *testing.T, f usecases.FleetView) {
 	t.Helper()
 	aisle := areaOf(t, f, "AISLE")
