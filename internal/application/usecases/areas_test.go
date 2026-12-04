@@ -109,6 +109,26 @@ func TestTheFleetViewIgnoresAFleetRowOfAnotherMapVersion(t *testing.T) {
 	checkDockedAreas(t, f)
 }
 
+// The reader (cmd/mcp, cmd/a2a) lists the areas the service lists: the static fields from the map,
+// the robots inside from the fleet row, read through ports.Reservations without a lock.
+func TestTheReaderListsTheAreasTheServiceLists(t *testing.T) {
+	h := newHarness(t, dockFloor(t), nil)
+	h.online("R1", "P1", 90)
+	h.online("R2", "P2", 90)
+	f, err := h.svc.Fleet(ctx, "AMR1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ro, err := usecases.NewReader(h.m, usecases.DefaultConfig(), h.robots, h.missions, h.fleets, h.clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rf, err := ro.Fleet(ctx, "AMR1")
+	if err != nil || !reflect.DeepEqual(rf.Areas, f.Areas) {
+		t.Fatalf("the reader's areas = %+v %v, want the service's %+v", rf.Areas, err, f.Areas)
+	}
+}
+
 func checkDockedAreas(t *testing.T, f usecases.FleetView) {
 	t.Helper()
 	aisle := areaOf(t, f, "AISLE")

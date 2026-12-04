@@ -19,8 +19,9 @@ equipment state". Writes to amr-fleet-control belong to material-flow-control (r
    resource template `warehouse://amr-fleet-control/fleets/{fleetId}`; prompt `review_leg`.
 2. `cmd/a2a` (JSON-RPC, `/a2a` and `/`, the card at `/.well-known/agent-card.json`, `GET /healthz`): skills of the
    same four names, each tagged `authority:L1`; domain problems travel inside the message envelope.
-3. Both read Postgres through `usecases.NewReader` (every write answers ErrReadOnly), need `DATABASE_URL` and
-   `AMR_MAP_FILE`, never dial Kafka or MQTT, never start the relay, carry no auth (fleet rule).
+3. Both read Postgres through `usecases.NewReader` (every write answers ErrReadOnly), and the fleet row through
+   `postgres.NewReservations` (Get only: no Lock, no Save), the one row the fleet view's areas need; they need
+   `DATABASE_URL` and `AMR_MAP_FILE`, never dial Kafka or MQTT, never start the relay, carry no auth (fleet rule).
 4. Neither may request or cancel a leg: an agent that must move a container asks material-flow-control.
 
 ## Consequences

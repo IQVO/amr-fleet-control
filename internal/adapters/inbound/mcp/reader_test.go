@@ -2,25 +2,28 @@ package mcp_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	inboundmcp "github.com/IQVO/amr-fleet-control/internal/adapters/inbound/mcp"
 	"github.com/IQVO/amr-fleet-control/internal/adapters/outbound/memory"
+	"github.com/IQVO/amr-fleet-control/internal/application/fleetrow"
 	"github.com/IQVO/amr-fleet-control/internal/application/usecases"
 	mapfile "github.com/IQVO/amr-fleet-control/internal/config"
+	"github.com/IQVO/amr-fleet-control/internal/domain/fleetmap"
 	"github.com/IQVO/amr-fleet-control/internal/domain/mission"
 	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
 )
 
-// realReader is usecases.NewReader (the Reads cmd/mcp wires) over the memory repositories, holding one
-// robot EMU/R1 at P1 and one QUEUED leg ST1 -> ASRS1-IN1 of container C1.
+// realReader is usecases.NewReader (the Reads cmd/mcp wires) over the memory repositories: the example
+// map plus one traffic area DOCK over P1-P2, the fleet row of that map's version holding P1 for
+// EMU/R1, the robot EMU/R1 at P1 and one QUEUED leg ST1 -> ASRS1-IN1 of container C1.
 func realReader(t *testing.T) inboundmcp.Reads {
 	t.Helper()
-	m, err := mapfile.LoadMap("../../../../config/map.example.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	m := mapWithDock(t)
 	store := memory.NewStore()
 	r, _ := robot.New(robot.ID{Manufacturer: "EMU", SerialNumber: "R1"}, t0)
 	r.ApplyReport(robot.Report{At: t0, LastNodeID: "P1", MapID: m.MapID(), Battery: 80}, "P1", t0)
@@ -35,15 +38,42 @@ func realReader(t *testing.T) inboundmcp.Reads {
 	if err := memory.NewMissions(store).Insert(context.Background(), leg); err != nil {
 		t.Fatal(err)
 	}
-	reads, err := usecases.NewReader(m, usecases.DefaultConfig(), memory.NewRobots(store), memory.NewMissions(store), memory.NewClock(t0))
+	fleets := memory.NewFleets(store)
+	if err := fleets.Save(context.Background(), "AMR1", fleetrow.Record{MapVersion: m.Version(),
+		Reservations: fleetmap.State{Nodes: map[string]string{"P1": "EMU/R1"}}}); err != nil {
+		t.Fatal(err)
+	}
+	reads, err := usecases.NewReader(m, usecases.DefaultConfig(), memory.NewRobots(store), memory.NewMissions(store), fleets, memory.NewClock(t0))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return reads
 }
 
-// The tools over the real Reader: what is stored reads back, and an unknown id on EVERY tool (the list
-// tool included) is its not-found slug, never an empty answer.
+// mapWithDock is config/map.example.yaml plus one traffic area DOCK over the parking nodes P1 and P2
+// (robot-only, 0.5 m/s, at most 2 robots). The example file itself carries none, by the deploy-safety
+// rule (ADR 0007, known limits), so the area is appended to a copy under a temp dir.
+func mapWithDock(t *testing.T) *fleetmap.Map {
+	t.Helper()
+	src, err := os.ReadFile("../../../../config/map.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "map-with-dock.yaml")
+	area := "\nareas:\n  - {id: DOCK, kind: ROBOT_ONLY, nodes: [P1, P2], maxSpeed: 0.5, maxRobots: 2}\n"
+	if err := os.WriteFile(path, []byte(string(src)+area), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m, err := mapfile.LoadMap(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// The tools over the real Reader: what is stored reads back (the areas included, from the map and the
+// fleet row), and an unknown id on EVERY tool (the list tool included) is its not-found slug, never an
+// empty answer.
 func TestTheToolsReadThroughTheRealReader(t *testing.T) {
 	s := sessionWith(t, realReader(t))
 	o, isErr := call(t, s, "list_open_legs", map[string]any{"fleetId": "AMR1"})
@@ -56,6 +86,7 @@ func TestTheToolsReadThroughTheRealReader(t *testing.T) {
 		f["capacity"].(map[string]any)["legsQueued"] != 1.0 {
 		t.Fatalf("get_fleet = %v", f)
 	}
+	assertTheDockArea(t, f["areas"])
 	for _, c := range []struct {
 		tool string
 		args map[string]any
@@ -71,6 +102,21 @@ func TestTheToolsReadThroughTheRealReader(t *testing.T) {
 		if e, isErr := call(t, s, c.tool, c.args); !isErr || !strings.HasPrefix(e["error"].(string), c.slug+":") {
 			t.Errorf("%s %v = %v, want %s", c.tool, c.args, e, c.slug)
 		}
+	}
+}
+
+// assertTheDockArea pins get_fleet's areas through the real reader: the map's one area DOCK, with
+// EMU/R1 inside through the fleet row's reservation of P1.
+func assertTheDockArea(t *testing.T, got any) {
+	t.Helper()
+	areas, _ := got.([]any)
+	if len(areas) != 1 {
+		t.Fatalf("areas = %v, want DOCK", got)
+	}
+	dock := areas[0].(map[string]any)
+	if dock["areaId"] != "DOCK" || dock["kind"] != "ROBOT_ONLY" || dock["maxSpeed"] != 0.5 || dock["maxRobots"] != 2.0 ||
+		!reflect.DeepEqual(dock["robotsInside"], []any{"EMU/R1"}) {
+		t.Fatalf("DOCK = %v, want robot-only, 0.5 m/s, 2 robots, EMU/R1 inside", dock)
 	}
 }
 

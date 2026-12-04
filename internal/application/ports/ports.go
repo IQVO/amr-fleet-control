@@ -43,12 +43,19 @@ type UnitOfWork interface {
 	AfterCommit(ctx context.Context, fn func())
 }
 
+// Reservations reads the fleet row's persisted state without locking it: the read model's view of
+// what every robot holds (fleetmap.State inside fleetrow.Record). A reader (cmd/mcp, cmd/a2a) gets
+// only this; false = no row yet.
+type Reservations interface {
+	Get(ctx context.Context, fleetID string) (fleetrow.Record, bool, error)
+}
+
 // Fleets persists one row per fleet (fleetrow.Record). Lock takes the row lock (SELECT ... FOR
 // UPDATE) for the unit of work: every write holds it (decision D18). false = no row yet; Save
 // upserts.
 type Fleets interface {
+	Reservations
 	Lock(ctx context.Context, fleetID string) (fleetrow.Record, bool, error)
-	Get(ctx context.Context, fleetID string) (fleetrow.Record, bool, error)
 	Save(ctx context.Context, fleetID string, r fleetrow.Record) error
 }
 

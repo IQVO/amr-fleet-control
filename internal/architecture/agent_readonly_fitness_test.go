@@ -57,7 +57,7 @@ var agentAllowedSelectors = map[string][]string{
 	"usecases": {"NewReader", "DefaultConfig", "Config", "FleetView", "LegView", "RobotView",
 		"ErrFleetNotFound", "ErrLegNotFound", "ErrRobotNotFound"},
 	// carry (P4-R17 parity): the read pool is NewReadOnlyPool (every transaction READ ONLY); NewPool is cmd/api's.
-	"postgres": {"MigrationsURL", "RunMigrations", "NewReadOnlyPool", "NewRobots", "NewMissions"},
+	"postgres": {"MigrationsURL", "RunMigrations", "NewReadOnlyPool", "NewRobots", "NewMissions", "NewReservations"},
 }
 
 // agentForbiddenImports are import-path fragments no agent source may use, and why.
@@ -296,7 +296,7 @@ func TestAgentReadOnlySensorBites(t *testing.T) {
 	}
 	good := "package x\n// usecases.NewService and postgres.NewUnitOfWork are only named in this comment\n" +
 		"import _ \"github.com/modelcontextprotocol/go-sdk/mcp\"\n" +
-		"var _ = usecases.NewReader\nvar _ = postgres.NewRobots\nvar _ = postgres.NewMissions\n" +
+		"var _ = usecases.NewReader\nvar _ = postgres.NewRobots\nvar _ = postgres.NewMissions\nvar _ = postgres.NewReservations\n" +
 		"type Reads interface{ Robot(); OpenLegs(); Leg(); Fleet() }\n"
 	if got, err := agentSourceViolations(mcpSurface, "fixture.go", good); err != nil || len(got) != 0 {
 		t.Errorf("false positive on the read wiring: %v (err=%v)", got, err)

@@ -15,9 +15,10 @@ description: "The three binaries, the hexagon, the one ordered fleet link, the f
 | `cmd/mcp` | `:8090` (`MCP_ADDR`) | the read-only MCP server (Streamable HTTP, stateless) on `/mcp` and `/`, `GET /healthz` | never |
 | `cmd/a2a` | `:8093` (`A2A_ADDR`) | the read-only A2A agent (JSON-RPC) on `/a2a` and `/`, the card at `/.well-known/agent-card.json`, `GET /healthz` | never |
 
-`cmd/mcp` and `cmd/a2a` wire only `usecases.NewReader` over the Postgres robots and missions, through
-`postgres.NewReadOnlyPool` (every transaction `BEGIN READ ONLY`). They never dial Kafka or MQTT and never start the
-relay (`internal/architecture/agent_readonly_fitness_test.go`, `agent_readonly_methods_fitness_test.go`).
+`cmd/mcp` and `cmd/a2a` wire only `usecases.NewReader` over the Postgres robots, missions and the fleet row's
+reservations (`postgres.NewReservations`: Get only, no lock), through `postgres.NewReadOnlyPool` (every transaction
+`BEGIN READ ONLY`). They never dial Kafka or MQTT and never start the relay
+(`internal/architecture/agent_readonly_fitness_test.go`, `agent_readonly_methods_fitness_test.go`).
 
 ## The hexagon
 

@@ -73,16 +73,17 @@ func (c Config) Validate() error {
 
 // Deps are the outbound ports.
 type Deps struct {
-	UoW      ports.UnitOfWork
-	Fleets   ports.Fleets
-	Robots   ports.Robots
-	Missions ports.Missions
-	Sink     ports.EventSink
-	Downlink ports.Downlink
-	Clock    ports.Clock
-	IDs      ports.IDs
-	Metrics  ports.Metrics
-	Log      *slog.Logger
+	UoW          ports.UnitOfWork
+	Fleets       ports.Fleets
+	Reservations ports.Reservations // the fleet row's read for the read model; NewService fills it from Fleets
+	Robots       ports.Robots
+	Missions     ports.Missions
+	Sink         ports.EventSink
+	Downlink     ports.Downlink
+	Clock        ports.Clock
+	IDs          ports.IDs
+	Metrics      ports.Metrics
+	Log          *slog.Logger
 }
 
 // Service runs one fleet on one map version (decision D14).
@@ -102,6 +103,9 @@ func NewService(m *fleetmap.Map, cfg Config, d Deps) (*Service, error) {
 	if d.UoW == nil || d.Fleets == nil || d.Robots == nil || d.Missions == nil || d.Sink == nil || d.Downlink == nil ||
 		d.Clock == nil || d.IDs == nil || d.Metrics == nil || d.Log == nil {
 		return nil, fmt.Errorf("%w: every dependency is required", ErrInvalidConfig)
+	}
+	if d.Reservations == nil {
+		d.Reservations = d.Fleets
 	}
 	// ruling P3-R10 (amended; carry (Task 11 review)): units serialize at the outermost unit of work.
 	d.UoW = serialized(d.UoW)

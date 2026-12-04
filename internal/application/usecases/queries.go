@@ -34,15 +34,16 @@ type FleetView struct {
 }
 
 // NewReader builds the read-only Service of cmd/mcp and cmd/a2a: the queries only; every write
-// (RequestLeg, CancelLeg, the uplink, Tick, Recover) answers ErrReadOnly.
-func NewReader(m *fleetmap.Map, cfg Config, robots ports.Robots, missions ports.Missions, clock ports.Clock) (*Service, error) {
-	if m == nil || robots == nil || missions == nil || clock == nil {
-		return nil, fmt.Errorf("%w: a reader needs the map, the robots, the missions and a clock", ErrInvalidConfig)
+// (RequestLeg, CancelLeg, the uplink, Tick, Recover) answers ErrReadOnly. fleets is the fleet row's
+// read-only reader (ports.Reservations: Get only, no lock) the fleet view's areas need.
+func NewReader(m *fleetmap.Map, cfg Config, robots ports.Robots, missions ports.Missions, fleets ports.Reservations, clock ports.Clock) (*Service, error) {
+	if m == nil || robots == nil || missions == nil || fleets == nil || clock == nil {
+		return nil, fmt.Errorf("%w: a reader needs the map, the robots, the missions, the fleet row and a clock", ErrInvalidConfig)
 	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	return &Service{m: m, cfg: cfg, d: Deps{Robots: robots, Missions: missions, Clock: clock}}, nil
+	return &Service{m: m, cfg: cfg, d: Deps{Reservations: fleets, Robots: robots, Missions: missions, Clock: clock}}, nil
 }
 
 func (s *Service) fleet(fleetID string) error {

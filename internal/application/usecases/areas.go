@@ -8,13 +8,10 @@ import (
 )
 
 // areaViews lists the map's traffic areas by id with the robots holding an element of each
-// (fleetmap.Inside on the fleet row's reservations), never nil. The service of a reader (cmd/mcp,
-// cmd/a2a) has no fleet row and lists none.
+// (fleetmap.Inside on the fleet row's reservations), never nil. The fleet row is read through
+// ports.Reservations: a writer's Fleets, a reader's (cmd/mcp, cmd/a2a) lock-free Get.
 func (s *Service) areaViews(ctx context.Context, fleetID string, rs []*robot.Robot) ([]AreaView, error) {
 	out := []AreaView{}
-	if s.d.Fleets == nil {
-		return out, nil
-	}
 	fm, err := s.reservations(ctx, fleetID)
 	if err != nil {
 		return nil, err
@@ -39,7 +36,7 @@ func (s *Service) areaViews(ctx context.Context, fleetID string, rs []*robot.Rob
 // reservations rehydrates the fleet row's reservations into a FleetMap of this map version, as the
 // unit of work does: no row, or a row of another version, starts with nothing reserved.
 func (s *Service) reservations(ctx context.Context, fleetID string) (*fleetmap.FleetMap, error) {
-	rec, found, err := s.d.Fleets.Get(ctx, fleetID)
+	rec, found, err := s.d.Reservations.Get(ctx, fleetID)
 	if err != nil {
 		return nil, err
 	}
