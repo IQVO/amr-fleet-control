@@ -78,6 +78,6 @@ flowchart LR
 
 | Read model | Fed by |
 | --- | --- |
-| `GET /fleets/{fleetId}`, `/legs/{legId}`, `/robots/...`; MCP tools; A2A skills | the stored robots and missions (live capacity computed on read) |
+| `GET /fleets/{fleetId}`, `/legs/{legId}`, `/robots/...`; MCP tools; A2A skills | the stored robots, missions and the fleet row's reservations (live capacity computed on read) |
 | material-flow-control's transport and capacity views | `LegAssigned`, `ContainerPickedUp`, `LegCompleted`, `LegFailed`, `FleetCapacityChanged` |
 | exception-management cases (planned) | `DeadlockDetected`, `LegFailed` `ROBOT_BLOCKED` |
