@@ -63,3 +63,11 @@ ADR 0008.
 - `FleetMap.State` does not record areas: they are immutable map data, pinned to the map version like the
   nodes and the edges. Only closures are runtime state.
 - A map version change drops every closure whose area id no longer exists. ADR 0008 fixes the rule.
+- The admission rule stops a robot at an area's boundary; it does not decide whether a leg should exist. A leg
+  whose pickup or drop lies in a closing area is not refused at request time: when a robot can plan it, the leg is
+  assigned and the robot waits at the area's boundary for `area:<areaId>` until the area reopens; otherwise it
+  stays `QUEUED`. The refusal of such a leg at request time belongs to the closures.
+- Assignment chooses the robot with the shortest route to the pickup and then plans the whole leg. When that
+  robot cannot plan from the pickup to the drop because the route crosses an area it may not enter, the leg stays
+  `QUEUED` until the next tick, even if another robot could have taken it; it is assigned as soon as the area has
+  room or that robot moves.

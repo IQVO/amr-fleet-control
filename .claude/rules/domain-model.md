@@ -11,7 +11,9 @@
   (an AS/RS port or a station), the only map vocabulary material-flow-control uses.
 - **Base**, **Horizon** — the released and the not yet released part of an order (VDA 5050).
 - **Reservation** — a node or edge held by exactly one robot. **Wait** — a robot stopped at the end of its base
-  because the next element is held by another robot. **Deadlock** — a cycle of waits.
+  because the next element is held by another robot or lies in an area it may not enter; the blocker is that
+  robot, the first robot inside a full area by key, or `area:<areaId>` for a closing area (not a robot, so it
+  closes no wait-for cycle). **Deadlock** — a cycle of waits.
 - **ChargingStation** — a CHARGER node. **Parking** — a PARKING node where idle robots stand.
 - **Traffic area** — a named, disjoint set of nodes and edges of one map version with a kind (`ROBOT_ONLY`: a person
   enters only under an area restriction; `SHARED`: shared under limits), an optional speed limit and an optional robot
@@ -21,8 +23,16 @@
   **emergency stop** (`activeEmergencyStop` other than `NONE`) is carried into the registry as a CRITICAL robot error of
   type `SAFETY_FIELD_VIOLATION` / `EMERGENCY_STOP`, ahead of the robot's own errors, so HELD, the ROBOT_BLOCKED timeout
   and `error_types` apply unchanged (ADR 0007 decision 8). Not a safety function.
-- **Inside** — a robot holds a node or an edge of an area (`FleetMap.Inside`, `FleetMap.HoldsAny`); the fleet view lists
-  every area with its limits and the robots inside it.
+- **Inside** — a robot holds a node or an edge of an area (`FleetMap.Inside`, `FleetMap.HoldsAny`), or reports standing
+  on a node of it (`usecases.inside`, the area's insiders); the fleet view lists every area with its limits and the robots
+  inside it.
+- **Admission rule** — one rule decides whether a robot may reserve a map element (`FleetMap.Refused`, enforced by
+  `FleetMap.Reserve` with `ErrAreaClosed` / `ErrAreaFull`): an element of a closing area is allowed only to a robot
+  inside it; else an element of an area with a robot limit is allowed only to a robot inside it, or while fewer than
+  the limit are; else it is allowed. The advisory window, route planning and target selection consult the same answer.
+- **Closing area** — an area no robot may enter (`FleetMap.SetClosing`, `SetOpen`, `Closing`): only a robot inside it may
+  still reserve an element of it, until it is out. Runtime state the closure rows own, told to the fleet map at the
+  start of every unit of work and never persisted with the reservations. Not a safety function.
 - **Factsheet** — a robot's published capabilities (subset: series name, max speed, max load mass).
 
 ## Aggregates
@@ -32,7 +42,9 @@
   (`Map`, immutable): nodes, undirected edges and traffic areas (ADR 0007) — a named, disjoint set of nodes and edges
   with a kind (`ROBOT_ONLY`, `SHARED`), validated at `fleetmap.New`; an area's speed limit is baked into its edges
   (the lower non-zero of the edge's own `maxSpeed` and the area's, which is what the order carries), and its robot
-  limit will be enforced by the admission rule (ADR 0007 decision 5, a later change of this context).
+  limit and a closing area are enforced by the admission rule (ADR 0007 decision 5), the same answer the advisory
+  window (`dispatch.Window`, through `usecases.holders`), route planning (`usecases.avoidFor`) and target selection
+  consult. The closing areas are not part of the aggregate's persisted `State`.
 - **Robot** (`internal/domain/robot`): one mission at a time (inv. 1); PackML state STOPPED/HELD/SUSPENDED/
   EXECUTE/IDLE; never assignable below the charge threshold (inv. 4).
 - **Mission** (`internal/domain/mission`): QUEUED → ASSIGNED → PICKED_UP → DONE; any open → FAILED; QUEUED →

@@ -47,7 +47,7 @@ Execution context (it carries out legs another context decides) and gateway to a
 
 Robot, Mission, Order, Node, Edge, Base, Horizon, Action, Factsheet, ChargingStation, Leg, Handoff point, Map
 version, Reservation, Wait, Wait-for graph, Deadlock, PackML state, Capacity, Traffic area, area speed limit,
-area robot limit: see
+area robot limit, Inside, closing area, admission rule: see
 [ubiquitous language](/docs/ddd/ubiquitous-language).
 
 ## Business decisions (as built)
@@ -74,6 +74,7 @@ area robot limit: see
 | D20 | Capacity is a snapshot of seven counts, published as `FleetCapacityChanged` on every count change, never periodically. |
 | D21 | Traffic areas are map data: a named, disjoint set of nodes and edges of one map version with a kind (`ROBOT_ONLY`, `SHARED`), an optional speed limit and an optional robot limit, validated at load (`fleetmap.New`) and versioned with the map. Invariant: a node or an edge is in at most one area. Enforced by reservation, never by VDA 5050 zone sets (ADR 0007). |
 | D22 | Invariant: an edge's effective speed is the lower non-zero of its own `maxSpeed` and its area's, baked into the map at load; it is what the VDA 5050 order carries, so no robot-side change is needed (ADR 0007). |
+| D23 | Invariant: an element of a closing area is reserved only by a robot inside it (it holds an element of the area, or is one of its insiders). Invariant: an area holds at most its robot limit: once that many robots hold an element of it, the next robot reserves none. One admission rule answers both and `FleetMap.Reserve` enforces it; the advisory window, route planning and target selection consult the same answer, so a refused robot waits outside the area (for the first robot inside by key, or for `area:<areaId>`, which is not a robot and closes no wait-for cycle) and is never routed or parked into it: no parking node and no charger inside a closing area is a target. The closing areas are runtime state the closure rows own, never persisted with the reservations (ADR 0007 decision 5). |
 
 ## Assumptions
 

@@ -17,6 +17,8 @@ Measured 2026-11-21 (Task 22; gremlins v0.6.0, `workers: 1`, `timeout-coefficien
 
 fleetmap re-measured 2026-12-03 with the traffic areas (ADR 0007), same tool and settings, on macOS (where the
 `route.go:35` loop times out instead of being killed by `ulimit -v`): 75 / 0 / 0, 1 timed out.
+fleetmap and dispatch re-measured 2026-12-04 with the admission rule (ADR 0007 decision 5), same tool and
+settings, on macOS: fleetmap 85 / 0 / 0, 1 timed out (the same `route.go:35` loop); dispatch 40 / 0 / 0.
 
 Aggregate (`make mutation-full`): 265 killed, 1 lived, 0 not covered, 1 timed out, efficacy 99.62%, mutator coverage
 100.00%.
@@ -58,6 +60,16 @@ Go's cover tool does not instrument the `case` expressions of a tagless `switch`
 although every arm is tested. These became if-chains (tests unchanged) and are now covered and killed:
 `robot.derive`, `capacity.Compute` (leg counts), `mission.Complete`, `dispatch.better` (15 NOT COVERED mutants
 before, 0 after; the other 2 NOT COVERED were the `Cycles` comparator, first called by the two-cycle carry test).
+
+## What gremlins v0.6 does not mutate
+
+`CONDITIONALS_NEGATION` is generated only for a condition that contains a comparison (`==`, `!=`, `<` ...). A guard
+on a plain boolean value gets no mutant: `if ok {`, `if !m[key] {`, `if v, ok := m[key]; ok {`, `if in || f(x) {`. Such
+a guard is therefore never reported, neither killed nor lived, and its test has to be proven by hand (mutate the
+condition locally, run the package, restore). The admission rule has four of them (the closing-area lookup, its
+insiders, the unknown-area guard of `SetClosing`, and the "in no area or already inside" guard of `refusal`) and
+`dispatch.avoidSet` one (its nil `avoidFor`); each was mutated by hand for its change and every mutation failed a
+test.
 
 ## Boundary tests with exact floats
 
