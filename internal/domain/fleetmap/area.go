@@ -80,21 +80,29 @@ func (m *Map) addArea(s AreaSpec) error {
 	return nil
 }
 
+// checkArea refuses an AreaSpec the map cannot carry, each rule its own message. An if chain, not a
+// switch: the cover profile opens no block on a switch case's condition, so a mutation tool reports
+// every case as not covered (MUTATION.md).
 func checkArea(s AreaSpec) error {
-	switch {
-	case s.ID == "":
+	if s.ID == "" {
 		return fmt.Errorf("%w: an area has no id", ErrInvalidMap)
-	case !areaIDPattern.MatchString(s.ID):
+	}
+	if !areaIDPattern.MatchString(s.ID) {
 		return fmt.Errorf("%w: area id %q must match [A-Z0-9_]+", ErrInvalidMap, s.ID)
-	case s.Kind != AreaRobotOnly && s.Kind != AreaShared:
+	}
+	if s.Kind != AreaRobotOnly && s.Kind != AreaShared {
 		return fmt.Errorf("%w: area %s has kind %q", ErrInvalidMap, s.ID, s.Kind)
-	case len(s.Nodes) == 0:
+	}
+	if len(s.Nodes) == 0 {
 		return fmt.Errorf("%w: area %s has no node", ErrInvalidMap, s.ID)
-	case s.MaxSpeed < 0:
+	}
+	if s.MaxSpeed < 0 {
 		return fmt.Errorf("%w: area %s has a negative maxSpeed", ErrInvalidMap, s.ID)
-	case !finite(s.MaxSpeed):
+	}
+	if !finite(s.MaxSpeed) {
 		return fmt.Errorf("%w: area %s has a non-finite maxSpeed", ErrInvalidMap, s.ID)
-	case s.MaxRobots < 0:
+	}
+	if s.MaxRobots < 0 {
 		return fmt.Errorf("%w: area %s has a negative maxRobots", ErrInvalidMap, s.ID)
 	}
 	return nil
@@ -139,13 +147,18 @@ func (m *Map) addAreaEdge(a *Area, id string) error {
 }
 
 // bakeSpeed stores the lower non-zero of the edge's own limit and its area's (ADR 0007 decision 4): 0
-// means no limit, so an edge without one takes the area's, and an edge slower than its area keeps its own.
+// means no limit, so an edge without one takes the area's, and an edge slower than its area keeps its
+// own. Written with min so that no `<` vs `<=` boundary mutant is equivalent (MUTATION.md).
 func (m *Map) bakeSpeed(id string, limit float64) {
-	e := m.edges[id]
-	if limit > 0 && (e.MaxSpeed == 0 || limit < e.MaxSpeed) {
-		e.MaxSpeed = limit
-		m.edges[id] = e
+	if limit <= 0 {
+		return // the area has no speed limit: the edge keeps its own
 	}
+	e := m.edges[id]
+	if e.MaxSpeed > 0 {
+		limit = min(limit, e.MaxSpeed)
+	}
+	e.MaxSpeed = limit
+	m.edges[id] = e
 }
 
 // Area returns the area with id.

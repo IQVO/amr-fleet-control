@@ -9,11 +9,14 @@ Measured 2026-11-21 (Task 22; gremlins v0.6.0, `workers: 1`, `timeout-coefficien
 
 | Package | Killed | Lived | Not covered | Timed out | Efficacy | Mutator coverage |
 |---|---|---|---|---|---|---|
-| fleetmap | 56 | 0 | 0 | 0 | 100.00% | 100.00% |
+| fleetmap | 75 | 0 | 0 | 1 | 100.00% | 100.00% |
 | robot | 48 | 0 | 0 | 0 | 100.00% | 100.00% |
 | mission | 115 | 1 | 0 | 0 | 99.14% | 100.00% |
 | capacity | 8 | 0 | 0 | 0 | 100.00% | 100.00% |
 | dispatch | 39 | 0 | 0 | 0 | 100.00% | 100.00% |
+
+fleetmap re-measured 2026-12-03 with the traffic areas (ADR 0007), same tool and settings, on macOS (where the
+`route.go:35` loop times out instead of being killed by `ulimit -v`): 75 / 0 / 0, 1 timed out.
 
 Aggregate (`make mutation-full`): 265 killed, 1 lived, 0 not covered, 1 timed out, efficacy 99.62%, mutator coverage
 100.00%.
@@ -44,6 +47,8 @@ Behaviour-preserving rewrites (own `refactor(...)` commits, existing tests uncha
 | fleetmap | map.go `pairKey` | `if a > b { a, b = b, a }` | `[2]string{min(a, b), max(a, b)}` | `a == b` (a loop) is refused before; the negated swap normalised every pair the other way round, equally unique. |
 | fleetmap | route.go `rebuild` | hand-written `reverse` (`i < j`) | `slices.Reverse` | `i <= j` swapped the middle element with itself. |
 | fleetmap | route.go `closest` | map-order walk, `... \|\| (abs(d - best) <= eps && n < best)` | ids visited in order; a later id wins only when nearer by more than eps | Map keys are unique, so `n < best` and `n <= best` chose alike. Differential probe over 200000 inputs whose within-eps classes are transitive: identical answers. On a non-transitive chain the old walk depended on Go's map order; the new one is deterministic. |
+| fleetmap | area.go `checkArea` | tagless `switch` over the seven area rules | if-chain, same order and messages | Go's cover opens no block on a case's condition: 8 mutants were NOT COVERED although every rule had its own killing test. |
+| fleetmap | area.go `bakeSpeed` | `limit > 0 && (e.MaxSpeed == 0 || limit < e.MaxSpeed)` | return on `limit <= 0`, then `min(limit, e.MaxSpeed)` when the edge has a limit | At `limit == e.MaxSpeed` the `<=` mutant stored the same value. |
 | fleetmap | deadlock.go `Cycles` order | `sort.Slice(..., out[i][0] < out[j][0])` | `slices.SortFunc(..., strings.Compare(a[0], b[0]))` | A robot waits on one blocker, so it is in one cycle at most: first keys are unique. |
 | dispatch | dispatch.go `better` | tagless `switch`, `case c.Battery != best.Battery: return c.Battery > best.Battery`, `c.Robot.Key() < best.Robot.Key()` | if-chain, battery compared both ways, `strings.Compare(...) == -1` | The `!=` guard hid the `>=` mutant; candidate keys are unique. |
 | dispatch | dispatch.go `Window` | `if limit > len(route)-1 { limit = len(route) - 1 }` | `min(reached+ahead, len(route)-1)` | At equality the `>=` mutant assigned the same value. |
