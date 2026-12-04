@@ -22,7 +22,7 @@ design is warehouse-docs `docs/wcs/` (WCS section).
 | `docs/docs/overview/` | introduction, architecture, quickstart |
 | `docs/docs/operations/` | configuration, runbook, observability, troubleshooting |
 | `docs/docs/ddd/` | ubiquitous language, use cases, the ddd-crew pack |
-| `docs/adr/` | ADRs 0001-0006 |
+| `docs/adr/` | ADRs 0001-0007 |
 | `apis/openapi.yaml` | the REST subsystem-controller interface (relationship 4) |
 | `apis/asyncapi.yaml` | the seven published events |
 | `config/map.example.yaml` | the map file format |
