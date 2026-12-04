@@ -9,6 +9,9 @@ description: "The domain types of fleetmap, robot, mission, capacity and dispatc
 
 The domain packages (`internal/domain/...`) import only the standard library and each other. Fields are the
 persisted state structs (`fleetmap.State`, `robot.Snapshot`, `mission.State`); the aggregates keep them private.
+`Map` also holds its traffic areas (ADR 0007): a `Map` value owns every `Area`, an `Area` is a disjoint set of the
+map's nodes and edges with both ends of each of its edges inside it, and `Edge.MaxSpeed` is the effective speed,
+the lower non-zero of the edge's own limit and its area's, baked at load.
 
 ```mermaid
 classDiagram
@@ -22,6 +25,20 @@ classDiagram
     +Nearest(x, y, tolerance) string
     +NodeOfHandoff(h) string
     +HandoffPoints() []string
+    +Area(id) Area
+    +Areas() []Area
+    +AreaOfNode(id) Area
+    +AreaOfEdge(id) Area
+  }
+  class Area {
+    ID
+    Kind AreaKind
+    MaxSpeed float64
+    MaxRobots int
+    nodes, edges (sets)
+    +ContainsNode(id) bool
+    +ContainsEdge(id) bool
+    +HandoffPoints() []string
   }
   class Node {
     ID
@@ -32,7 +49,7 @@ classDiagram
   class Edge {
     ID
     A, B
-    MaxSpeed float64
+    MaxSpeed float64 (effective)
   }
   class Path {
     Nodes []string
@@ -138,6 +155,9 @@ classDiagram
   }
   Map "1" *-- "many" Node
   Map "1" *-- "many" Edge
+  Map "1" *-- "many" Area
+  Area "1" o-- "many" Node : disjoint
+  Area "1" o-- "many" Edge : disjoint, ends inside
   Map ..> Path : Route
   FleetMap --> Map : one version
   FleetMap "1" *-- "many" Wait
@@ -155,6 +175,7 @@ classDiagram
 | Enum | Values |
 | --- | --- |
 | `fleetmap.NodeKind` | `WAYPOINT`, `PARKING`, `CHARGER`, `PORT`, `STATION` |
+| `fleetmap.AreaKind` | `ROBOT_ONLY`, `SHARED` |
 | `robot.Connection` | `ONLINE`, `OFFLINE`, `CONNECTION_BROKEN` |
 | `robot.State` | `IDLE`, `EXECUTE`, `SUSPENDED`, `HELD`, `STOPPED` |
 | `mission.Kind` | `LEG`, `CHARGE`, `PARK` |

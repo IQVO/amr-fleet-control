@@ -50,7 +50,10 @@ LegCompleted, LegFailed (mission), RobotStateChanged (robot), FleetCapacityChang
 
 `cmd/api` (HTTP on `:8080`): `DATABASE_URL`, `KAFKA_BROKERS`, `MQTT_URL` and `AMR_MAP_FILE` are required; every
 other variable and its default is in `docs/docs/operations/configuration.md`. `cmd/mcp` (`:8090`) and `cmd/a2a`
-(`:8093`) need `DATABASE_URL` and `AMR_MAP_FILE`; the agent also `A2A_AGENT_URL`.
+(`:8093`) need `DATABASE_URL` and `AMR_MAP_FILE`; the agent also `A2A_AGENT_URL`. `AMR_MAP_FILE` is one YAML map
+file: `fleetId`, `mapId`, `version`, `nodes` with `x`/`y` and `kind`, undirected `edges` with an optional
+`maxSpeed`, and optional traffic `areas` (a kind, an optional speed limit baked into their edges and an optional
+robot limit, ADR 0007); unknown keys are refused.
 
 ## Observability
 

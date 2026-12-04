@@ -46,7 +46,8 @@ Execution context (it carries out legs another context decides) and gateway to a
 ## Ubiquitous language
 
 Robot, Mission, Order, Node, Edge, Base, Horizon, Action, Factsheet, ChargingStation, Leg, Handoff point, Map
-version, Reservation, Wait, Wait-for graph, Deadlock, PackML state, Capacity: see
+version, Reservation, Wait, Wait-for graph, Deadlock, PackML state, Capacity, Traffic area, area speed limit,
+area robot limit: see
 [ubiquitous language](/docs/ddd/ubiquitous-language).
 
 ## Business decisions (as built)
@@ -71,6 +72,8 @@ version, Reservation, Wait, Wait-for graph, Deadlock, PackML state, Capacity: se
 | D18 | One MQTT link, one ordered worker (messages and the 1 s tick), one replica, every write under the fleet-row lock and the serial unit of work. |
 | D19 | No inbox: a `state` is a full snapshot; acceptance = the `orderId` and `orderUpdateId` show; rejection = the rejection count rises while unacknowledged, or `ORDER_RESEND_LIMIT` resends; resend after `ORDER_RESEND_AFTER`; an unowned pending order gets `cancelOrder`; a robot with a cancel in flight is offered nothing. |
 | D20 | Capacity is a snapshot of seven counts, published as `FleetCapacityChanged` on every count change, never periodically. |
+| D21 | Traffic areas are map data: a named, disjoint set of nodes and edges of one map version with a kind (`ROBOT_ONLY`, `SHARED`), an optional speed limit and an optional robot limit, validated at load (`fleetmap.New`) and versioned with the map. Invariant: a node or an edge is in at most one area. Enforced by reservation, never by VDA 5050 zone sets (ADR 0007). |
+| D22 | Invariant: an edge's effective speed is the lower non-zero of its own `maxSpeed` and its area's, baked into the map at load; it is what the VDA 5050 order carries, so no robot-side change is needed (ADR 0007). |
 
 ## Assumptions
 
