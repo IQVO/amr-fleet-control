@@ -108,6 +108,9 @@ func (m *Map) addAreaNode(a *Area, id string) error {
 	if owner, in := m.nodeArea[id]; in {
 		return fmt.Errorf("%w: node %s is in areas %s and %s", ErrInvalidMap, id, owner, a.ID)
 	}
+	if a.nodes[id] {
+		return nil // listed twice inside the same area: the same node, not a second handoff point
+	}
 	a.nodes[id] = true
 	if h := m.nodes[id].HandoffPoint; h != "" {
 		a.handoffs = append(a.handoffs, h)
