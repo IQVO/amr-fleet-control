@@ -72,6 +72,49 @@ func (w *world) corridor(bypass string) error {
 	return w.start(m, 1)
 }
 
+// hallFloor is one corridor, S1 N0 [M1 M2 M3] S2 ST9, with the two-robot area HALL over the
+// corridor's middle and the two bays B1 and B2 off M2: two robots in the bays fill the hall while
+// the corridor stays free. A base is released one node ahead, so a robot entering from S1 stops
+// on N0, the node before the hall, holding nothing of it.
+func (w *world) hallFloor() error {
+	nodes := []fleetmap.Node{{ID: "S1", Kind: fleetmap.Station, HandoffPoint: "S1"}, {ID: "N0", X: 2, Kind: fleetmap.Waypoint},
+		{ID: "M1", X: 4, Kind: fleetmap.Waypoint}, {ID: "M2", X: 6, Kind: fleetmap.Waypoint}, {ID: "M3", X: 8, Kind: fleetmap.Waypoint},
+		{ID: "S2", X: 10, Kind: fleetmap.Station, HandoffPoint: "S2"}, {ID: "ST9", X: 12, Kind: fleetmap.Station, HandoffPoint: "ST9"},
+		{ID: "B1", X: 6, Y: -2, Kind: fleetmap.Waypoint}, {ID: "B2", X: 6, Y: 2, Kind: fleetmap.Waypoint}}
+	edges := []fleetmap.Edge{{ID: "S1-N0", A: "S1", B: "N0"}, {ID: "N0-M1", A: "N0", B: "M1"}, {ID: "M1-M2", A: "M1", B: "M2"},
+		{ID: "M2-M3", A: "M2", B: "M3"}, {ID: "M3-S2", A: "M3", B: "S2"}, {ID: "S2-ST9", A: "S2", B: "ST9"},
+		{ID: "M2-B1", A: "M2", B: "B1"}, {ID: "M2-B2", A: "M2", B: "B2"}}
+	hall := fleetmap.AreaSpec{ID: "HALL", Kind: fleetmap.AreaRobotOnly, Nodes: []string{"M1", "M2", "M3", "B1", "B2"},
+		Edges: []string{"M1-M2", "M2-M3", "M2-B1", "M2-B2"}, MaxRobots: 2}
+	m, err := fleetmap.New(fleetmap.Spec{FleetID: "AMR1", MapID: "S1", Version: "v1", Nodes: nodes, Edges: edges, Areas: []fleetmap.AreaSpec{hall}})
+	if err != nil {
+		return err
+	}
+	return w.start(m, 1)
+}
+
+// sentOrders asserts how many orders the robot was sent.
+func (w *world) sentOrders(serial string, n int) error {
+	if got := len(w.bots[serial].orders()); got != n {
+		return fmt.Errorf("%s was sent %d orders, want %d", serial, got, n)
+	}
+	return nil
+}
+
+// areaLimitedRobots asserts the area's kind and robot limit with the robots inside it, no speed
+// limit.
+func (w *world) areaLimitedRobots(id, kind string, robots int, s1, s2 string) error {
+	a, err := w.area(id)
+	if err != nil {
+		return err
+	}
+	want := []robot.ID{{Manufacturer: "EMU", SerialNumber: s1}, {Manufacturer: "EMU", SerialNumber: s2}}
+	if a.Kind != kind || a.MaxSpeed != nil || a.MaxRobots == nil || *a.MaxRobots != robots || !reflect.DeepEqual(a.RobotsInside, want) {
+		return fmt.Errorf("area %s = %+v, want %s limited to %d robots with %s and %s inside", id, a, kind, robots, s1, s2)
+	}
+	return nil
+}
+
 func (w *world) online(serial, node string, battery int) error {
 	b := &bot{w: w, serial: serial, route: map[int]vda.Node{}}
 	w.bots[serial] = b
@@ -343,6 +386,9 @@ func initializeScenario(sc *godog.ScenarioContext) {
 	sc.Step(`^robot "(\w+)" reports a protective field violation$`, w.fieldViolation)
 	sc.Step(`^robot "(\w+)" is "([A-Z_]+)"$`, w.robotIs)
 	sc.Step(`^a floor with the areas "(\w+)" and "(\w+)"$`, w.areaFloor)
+	sc.Step(`^the hall floor$`, w.hallFloor)
+	sc.Step(`^the fleet lists area "(\w+)" as "(\w+)" without a speed limit and (\d+) robots with "(\w+)" and "(\w+)" inside$`, w.areaLimitedRobots)
+	sc.Step(`^robot "(\w+)" was sent (\d+) orders?$`, w.sentOrders)
 	sc.Step(`^the fleet lists area "(\w+)" as "(\w+)" without limits and nobody inside$`, w.areaUnlimited)
 	sc.Step(`^the fleet lists area "(\w+)" as "(\w+)" limited to ([\d.]+) m/s and (\d+) robots with "(\w+)" and "(\w+)" inside$`, w.areaLimited)
 	sc.Step(`^the leg of "(\w+)" is cancelled$`, w.cancel)

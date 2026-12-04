@@ -112,6 +112,24 @@ Feature: amr-fleet-control assigns legs to robots and keeps them out of each oth
     Then the fleet lists area "AISLE" as "SHARED" without limits and nobody inside
     And the fleet lists area "DOCK" as "ROBOT_ONLY" limited to 0.5 m/s and 2 robots with "R1" and "R2" inside
 
+  Scenario: the third robot waits outside a two-robot area
+    Given the hall floor
+    And robot "R3" is online at "S1" with 90% battery
+    When container "C1" is requested from "S1" to "S2"
+    Then the leg of "C1" is assigned to "R3"
+    When robot "R2" is online at "B2" with 90% battery
+    And robot "R1" is online at "B1" with 90% battery
+    And robot "R3" acknowledges its order
+    And robot "R3" reaches route index 1
+    Then robot "R3" waits for "M1" held by "R1"
+    And robot "R3" was sent 1 order
+    And the fleet lists area "HALL" as "ROBOT_ONLY" without a speed limit and 2 robots with "R1" and "R2" inside
+    When container "C2" is requested from "S2" to "ST9"
+    Then the leg of "C2" is assigned to "R1"
+    When robot "R1" drives its order up to the pickup
+    Then robot "R3" is no longer waiting
+    And robot "R3" was sent 2 orders
+
   # carry (Task 10 review): the acceptance rows the scenarios above leave unpinned.
   Scenario: a second leg for a container that already has an open leg is refused at once
     Given the example floor
