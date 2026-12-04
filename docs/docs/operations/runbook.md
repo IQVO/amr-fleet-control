@@ -84,11 +84,16 @@ A refusal that depends on the map (`fleet-not-found`, `unknown-handoff-point`, `
 
 ## A robot stuck HELD
 
-`HELD` means the robot reports an active `CRITICAL` or `FATAL` error (`GET /fleets/{fleetId}/robots/{manufacturer}/{serialNumber}`,
-`error_types`). A `FATAL` error fails its leg `ROBOT_FAULT` at once; otherwise its leg fails `ROBOT_BLOCKED` after
-`ROBOT_BLOCKED_TIMEOUT_SECONDS` and fleet control sends `cancelOrder`. The robot stays `HELD`, and out of assignment,
-until it stops reporting the error: clear the cause on the robot (with the emulator, `POST /faults` with
-`"active":false`). Fleet control never clears a robot error itself.
+`HELD` means the robot reports an active `CRITICAL` or `FATAL` error, or its VDA 5050 `safetyState` shows a
+protective field violation or an emergency stop; `error_types` of
+`GET /fleets/{fleetId}/robots/{manufacturer}/{serialNumber}` names which (`SAFETY_FIELD_VIOLATION`,
+`EMERGENCY_STOP` are derived from the state's `safetyState`: the robot lists no error of its own for
+them). A `FATAL` error fails its leg `ROBOT_FAULT` at once; otherwise its leg fails `ROBOT_BLOCKED` after
+`ROBOT_BLOCKED_TIMEOUT_SECONDS` and fleet control sends `cancelOrder`. The robot stays `HELD`, and out of
+assignment, until it stops reporting the error or the safety state clears: clear the cause on the robot
+(with the emulator, `POST /faults` with `"active":false`). Fleet control never clears a robot error itself.
+None of this is a safety function: a person is protected by the robot's own safety-rated scanner and stop
+circuit.
 
 ## A leg stuck ASSIGNED
 

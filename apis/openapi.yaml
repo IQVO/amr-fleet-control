@@ -189,7 +189,7 @@ components:
       properties: {manufacturer: {type: string}, serial_number: {type: string}}
     Area:
       type: object
-      description: One traffic area of the map version (ADR 0007), with the robots holding a node or an edge of it, by key.
+      description: One traffic area of the map version (ADR 0007), with the robots holding a node or an edge of it, ordered by robot key.
       required: [area_id, kind, max_speed, max_robots, robots_inside]
       properties:
         area_id: {type: string}

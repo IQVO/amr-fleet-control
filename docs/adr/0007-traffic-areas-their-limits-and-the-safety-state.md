@@ -1,8 +1,8 @@
 # 7. Traffic areas, their limits and the safety state
 
 Status: Accepted (2026-12-03). This ADR lands with the map model (decisions 1, 3 and 4: the areas, their
-limits and the file decoder); the safety state (decision 8) and the fleet view's areas land with the next change
-of this context. The admission rule (decisions 5 to 7) lands with the change after it; the area closures are
+limits and the file decoder); the safety state (decision 8) and the fleet view's areas landed with the change
+that listed them. The admission rule (decisions 5 to 7) lands with the change after it; the area closures are
 ADR 0008.
 
 ## Decisions
