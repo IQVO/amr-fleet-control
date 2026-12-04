@@ -17,16 +17,16 @@ func TestChooseAtTheExactToleranceAndTheKeyTieInBothOrders(t *testing.T) {
 	two := 2.0
 	m := star(t, fleetmap.Parking, map[string]float64{"A": two, "N": -(two - tol), "W": -(two + tol)})
 	nearer := []dispatch.Candidate{{Robot: id("R1"), Node: "A", Battery: 90}, {Robot: id("R2"), Node: "N", Battery: 30}}
-	if c, _ := dispatch.Choose(m, "X", nearer); c.Robot != id("R1") {
+	if c, _ := dispatch.Choose(m, "X", nearer, nil); c.Robot != id("R1") {
 		t.Fatalf("exactly 1e-9 nearer with less battery = %+v, want R1 (equidistant: the fuller battery)", c)
 	}
 	farther := []dispatch.Candidate{{Robot: id("R1"), Node: "A", Battery: 30}, {Robot: id("R2"), Node: "W", Battery: 90}}
-	if c, _ := dispatch.Choose(m, "X", farther); c.Robot != id("R2") {
+	if c, _ := dispatch.Choose(m, "X", farther, nil); c.Robot != id("R2") {
 		t.Fatalf("exactly 1e-9 farther with more battery = %+v, want R2 (equidistant: the fuller battery)", c)
 	}
 	f := floor(t)
 	lowFirst := []dispatch.Candidate{{Robot: id("R1"), Node: "P1", Battery: 50}, {Robot: id("R3"), Node: "P3", Battery: 50}}
-	if c, _ := dispatch.Choose(f, "ASRS1-IN1", lowFirst); c.Robot != id("R1") {
+	if c, _ := dispatch.Choose(f, "ASRS1-IN1", lowFirst, nil); c.Robot != id("R1") {
 		t.Fatalf("equal distance and battery, lower key listed first = %+v, want R1", c)
 	}
 }
@@ -36,7 +36,7 @@ func TestChooseAtTheExactToleranceAndTheKeyTieInBothOrders(t *testing.T) {
 func TestNearestFreeAtTheExactTolerance(t *testing.T) {
 	two := 2.0
 	m := star(t, fleetmap.Parking, map[string]float64{"A": two, "B": -(two - tol)})
-	if n, ok := dispatch.NearestFree(m, "X", fleetmap.Parking, func(string) bool { return true }); !ok || n != "A" {
+	if n, ok := dispatch.NearestFree(m, "X", fleetmap.Parking, nil, func(string) bool { return true }); !ok || n != "A" {
 		t.Fatalf("B exactly 1e-9 nearer than A = %q %v, want A (equidistant: the lower id)", n, ok)
 	}
 }

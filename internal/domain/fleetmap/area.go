@@ -197,5 +197,8 @@ func (a Area) ContainsNode(id string) bool { return a.nodes[id] }
 // ContainsEdge reports whether the edge is one of the area's edges.
 func (a Area) ContainsEdge(id string) bool { return a.edges[id] }
 
+// NodeIDs returns the area's node ids, sorted; never nil.
+func (a Area) NodeIDs() []string { return sortedKeys(a.nodes) }
+
 // HandoffPoints returns the handoff point names of the area's nodes, sorted; never nil.
 func (a Area) HandoffPoints() []string { return append([]string{}, a.handoffs...) }

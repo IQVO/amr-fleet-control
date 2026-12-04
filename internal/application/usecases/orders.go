@@ -89,5 +89,6 @@ func stretch(route []mission.Step, from, to int) (nodes, edges []string) {
 }
 
 func (u *unit) window(route []mission.Step, baseEnd, reached int, key string) (int, string, string) {
-	return dispatch.Window(route, baseEnd, reached, u.s.cfg.ReleaseAhead, key, u.fm.NodeHolder, u.fm.EdgeHolder)
+	nodeHolder, edgeHolder := u.holders(key)
+	return dispatch.Window(route, baseEnd, reached, u.s.cfg.ReleaseAhead, key, nodeHolder, edgeHolder)
 }

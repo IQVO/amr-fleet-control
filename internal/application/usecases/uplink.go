@@ -38,23 +38,26 @@ func (s *Service) HandleFactsheet(ctx context.Context, f vda.Factsheet) error {
 
 // HandleState applies a robot's state, tracks its mission and schedules the fleet.
 func (s *Service) HandleState(ctx context.Context, st vda.State) error {
-	return s.inFleet(ctx, func(u *unit) error {
-		r, ok := u.robotFor(st.Robot)
-		if !ok {
-			return nil
+	return s.inFleet(ctx, func(u *unit) error { return u.state(st) })
+}
+
+// state applies one robot's state inside the unit of work.
+func (u *unit) state(st vda.State) error {
+	r, ok := u.robotFor(st.Robot)
+	if !ok {
+		return nil
+	}
+	before := r.Report().Rejections()
+	u.raise(r.ApplyReport(st.Report, u.nodeOf(st.Report), u.now)...)
+	u.touchR(r)
+	if ms := u.missionOf(r.ID().Key()); ms != nil {
+		if err := u.track(ms, st.Report, before); err != nil {
+			return err
 		}
-		before := r.Report().Rejections()
-		u.raise(r.ApplyReport(st.Report, u.nodeOf(st.Report), u.now)...)
-		u.touchR(r)
-		if ms := u.missionOf(r.ID().Key()); ms != nil {
-			if err := u.track(ms, st.Report, before); err != nil {
-				return err
-			}
-		}
-		u.unowned(r, st.Report)
-		u.hold(r)
-		return u.schedule()
-	})
+	}
+	u.unowned(r, st.Report)
+	u.hold(r)
+	return u.schedule()
 }
 
 // nodeOf is the map node a report stands on: its lastNodeId, else the nearest node within the
