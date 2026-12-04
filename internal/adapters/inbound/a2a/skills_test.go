@@ -23,7 +23,10 @@ func (reads) Fleet(_ context.Context, id string) (usecases.FleetView, error) {
 	if id != "AMR1" {
 		return usecases.FleetView{}, usecases.ErrFleetNotFound
 	}
-	return usecases.FleetView{FleetID: "AMR1", MapID: "S1", MapVersion: "v1", HandoffPoints: []string{"ST1"}}, nil
+	speed, robots := 0.5, 2
+	return usecases.FleetView{FleetID: "AMR1", MapID: "S1", MapVersion: "v1", HandoffPoints: []string{"ST1"},
+		Areas: []usecases.AreaView{{AreaID: "AISLE", Kind: "SHARED", RobotsInside: []robot.ID{}},
+			{AreaID: "DOCK", Kind: "ROBOT_ONLY", MaxSpeed: &speed, MaxRobots: &robots, RobotsInside: []robot.ID{{Manufacturer: "EMU", SerialNumber: "R1"}}}}}, nil
 }
 
 func (reads) Leg(_ context.Context, _, id string) (usecases.LegView, error) {
@@ -67,9 +70,12 @@ func TestSkillsAnswerInTheEnvelope(t *testing.T) {
 	if got["skill"] != "get_leg" || leg["status"] != "ASSIGNED" || leg["robot"] != "EMU/R1" {
 		t.Fatalf("get_leg = %v", got)
 	}
-	if f := ask(t, `{"skill":"get_fleet","arguments":{"fleetId":"AMR1"}}`); f["data"].(map[string]any)["fleet"].(map[string]any)["mapVersion"] != "v1" {
+	f := ask(t, `{"skill":"get_fleet","arguments":{"fleetId":"AMR1"}}`)
+	fleet := f["data"].(map[string]any)["fleet"].(map[string]any)
+	if fleet["mapVersion"] != "v1" {
 		t.Fatalf("get_fleet = %v", f)
 	}
+	checkFleetAreas(t, fleet["areas"].([]any))
 	for payload, want := range map[string]string{
 		`{"skill":"get_leg","arguments":{"fleetId":"AMR1","legId":"nope"}}`:                             "not-found",
 		`{"skill":"get_fleet","arguments":{"fleetId":"AMR9"}}`:                                          "not-found",
@@ -83,6 +89,23 @@ func TestSkillsAnswerInTheEnvelope(t *testing.T) {
 		if !ok || p["type"] != want {
 			t.Errorf("%s = %v, want %s", payload, p, want)
 		}
+	}
+}
+
+// checkFleetAreas pins the get_fleet areas: by id, with their kind, their limits (null when none)
+// and the robots inside each as keys.
+func checkFleetAreas(t *testing.T, areas []any) {
+	t.Helper()
+	if len(areas) != 2 {
+		t.Fatalf("areas = %v", areas)
+	}
+	aisle, dock := areas[0].(map[string]any), areas[1].(map[string]any)
+	if aisle["areaId"] != "AISLE" || aisle["kind"] != "SHARED" || aisle["maxSpeed"] != nil || aisle["maxRobots"] != nil || len(aisle["robotsInside"].([]any)) != 0 {
+		t.Fatalf("AISLE = %v", aisle)
+	}
+	inside := dock["robotsInside"].([]any)
+	if dock["areaId"] != "DOCK" || dock["kind"] != "ROBOT_ONLY" || dock["maxSpeed"] != 0.5 || dock["maxRobots"] != 2.0 || len(inside) != 1 || inside[0] != "EMU/R1" {
+		t.Fatalf("DOCK = %v", dock)
 	}
 }
 

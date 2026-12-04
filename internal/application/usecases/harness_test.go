@@ -23,8 +23,8 @@ var (
 // floor is config/map.example.yaml plus the far nodes ISLE (PARKING) and ST9 (STATION) behind a
 // long corridor. plan 06 D3: fleetmap.New refuses a disconnected map, so the former ISLE/ST9
 // island is connected through H (the nodes stay far; no route between the original nodes changes).
-func floor(t *testing.T) *fleetmap.Map {
-	t.Helper()
+// floorSpec is the spec of floor().
+func floorSpec() fleetmap.Spec {
 	n := func(id string, x, y float64, k fleetmap.NodeKind) fleetmap.Node {
 		h := ""
 		if k == fleetmap.Port || k == fleetmap.Station {
@@ -33,7 +33,7 @@ func floor(t *testing.T) *fleetmap.Map {
 		return fleetmap.Node{ID: id, X: x, Y: y, Kind: k, HandoffPoint: h}
 	}
 	e := func(a, b string) fleetmap.Edge { return fleetmap.Edge{ID: a + "-" + b, A: a, B: b} }
-	m, err := fleetmap.New(fleetmap.Spec{FleetID: "AMR1", MapID: "S1", Version: "v1",
+	return fleetmap.Spec{FleetID: "AMR1", MapID: "S1", Version: "v1",
 		Nodes: []fleetmap.Node{n("P1", 0, 0, fleetmap.Parking), n("P2", 2, 0, fleetmap.Parking), n("P3", 4, 0, fleetmap.Parking),
 			n("CH1", 6, 0, fleetmap.Charger), n("A", 0, 2, fleetmap.Waypoint), n("B", 2, 2, fleetmap.Waypoint),
 			n("C", 4, 2, fleetmap.Waypoint), n("D", 6, 2, fleetmap.Waypoint), n("ASRS1-OUT1", 0, 4, fleetmap.Port),
@@ -44,7 +44,12 @@ func floor(t *testing.T) *fleetmap.Map {
 		Edges: []fleetmap.Edge{e("P1", "A"), e("P2", "B"), e("P3", "C"), e("CH1", "D"), e("A", "B"), e("B", "C"), e("C", "D"),
 			e("A", "ASRS1-OUT1"), e("ASRS1-OUT1", "E"), e("B", "ASRS1-IN1"), e("ASRS1-IN1", "F"), e("C", "ASRS1-OUT2"),
 			e("ASRS1-OUT2", "G"), e("D", "ASRS1-IN2"), e("ASRS1-IN2", "H"), e("E", "F"), e("F", "G"), e("G", "H"),
-			e("E", "ST1"), e("H", "ST2"), e("ISLE", "ST9"), e("H", "ISLE")}})
+			e("E", "ST1"), e("H", "ST2"), e("ISLE", "ST9"), e("H", "ISLE")}}
+}
+
+func floor(t *testing.T) *fleetmap.Map {
+	t.Helper()
+	m, err := fleetmap.New(floorSpec())
 	if err != nil {
 		t.Fatal(err)
 	}

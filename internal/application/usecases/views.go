@@ -15,6 +15,15 @@ type LegView struct {
 	AcceptedAt, AssignedAt, PickedUpAt, EndedAt              time.Time
 }
 
+// AreaView is the read model of one traffic area of the fleet's map (ADR 0007): its kind, its
+// limits (nil: no limit) and the robots holding an element of it, by key (never nil).
+type AreaView struct {
+	AreaID, Kind string
+	MaxSpeed     *float64
+	MaxRobots    *int
+	RobotsInside []robot.ID
+}
+
 func legView(fleetID string, m *mission.Mission) LegView {
 	return LegView{LegID: m.ID(), FleetID: fleetID, ContainerID: m.ContainerID(), From: m.From(), To: m.To(),
 		Reference: m.Reference(), Status: string(m.Status()), Robot: m.Robot(), Reason: string(m.Reason()),

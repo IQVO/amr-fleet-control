@@ -52,7 +52,8 @@ func (d Deps) registerTools(server *mcp.Server) {
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: &closedWorld},
 		Description: "Read the fleet: map id and version, the handoff points (AS/RS ports and stations), every robot with its " +
 			"connection, PackML state (IDLE, EXECUTE, SUSPENDED = charging, HELD = a blocking error, STOPPED = offline or stale), " +
-			"battery, node and errors, and the capacity counts. Read-only; an unknown fleet fails with fleet-not-found."}, d.getFleet)
+			"battery, node and errors, the traffic areas with their kind, limits and the robots inside them, and the capacity counts. " +
+			"Read-only; an unknown fleet fails with fleet-not-found."}, d.getFleet)
 	addTool(server, &mcp.Tool{Name: "list_open_legs", Meta: authorityMeta(authorityL1),
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: &closedWorld},
 		Description: "List the fleet's open legs (QUEUED, ASSIGNED, PICKED_UP, CANCEL_REQUESTED) in acceptance order, each the " +
@@ -160,9 +161,18 @@ func fleetPayload(v usecases.FleetView) map[string]any {
 	for _, r := range v.Robots {
 		robots = append(robots, robotPayload(r))
 	}
+	areas := make([]map[string]any, 0, len(v.Areas))
+	for _, a := range v.Areas {
+		inside := make([]string, 0, len(a.RobotsInside))
+		for _, id := range a.RobotsInside {
+			inside = append(inside, id.Key())
+		}
+		areas = append(areas, map[string]any{"areaId": a.AreaID, "kind": a.Kind, "maxSpeed": a.MaxSpeed, "maxRobots": a.MaxRobots,
+			"robotsInside": inside})
+	}
 	c := v.Capacity
 	return map[string]any{"fleetId": v.FleetID, "mapId": v.MapID, "mapVersion": v.MapVersion, "handoffPoints": v.HandoffPoints,
-		"robots": robots, "capacity": map[string]any{"robotsTotal": c.RobotsTotal, "robotsOnline": c.RobotsOnline,
+		"robots": robots, "areas": areas, "capacity": map[string]any{"robotsTotal": c.RobotsTotal, "robotsOnline": c.RobotsOnline,
 			"robotsAvailable": c.RobotsAvailable, "robotsCharging": c.RobotsCharging, "robotsHeld": c.RobotsHeld,
 			"legsQueued": c.LegsQueued, "legsActive": c.LegsActive}}
 }

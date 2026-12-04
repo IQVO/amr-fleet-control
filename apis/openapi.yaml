@@ -59,7 +59,7 @@ paths:
     get:
       operationId: getFleet
       summary: Read the fleet
-      description: The map, the handoff points (sorted ids), every robot of the registry (without factsheets) and the capacity snapshot.
+      description: The map, the handoff points (sorted ids), every robot of the registry (without factsheets), the traffic areas with their kind, limits and the robots inside them, and the capacity snapshot.
       tags: [fleet]
       parameters: [{$ref: '#/components/parameters/FleetId'}]
       responses:
@@ -187,6 +187,16 @@ components:
       type: object
       required: [manufacturer, serial_number]
       properties: {manufacturer: {type: string}, serial_number: {type: string}}
+    Area:
+      type: object
+      description: One traffic area of the map version (ADR 0007), with the robots holding a node or an edge of it, by key.
+      required: [area_id, kind, max_speed, max_robots, robots_inside]
+      properties:
+        area_id: {type: string}
+        kind: {type: string, enum: [ROBOT_ONLY, SHARED]}
+        max_speed: {type: [number, 'null'], minimum: 0, description: Metres per second; null when the area has no speed limit.}
+        max_robots: {type: [integer, 'null'], minimum: 0, description: Null when the area has no robot limit.}
+        robots_inside: {type: array, items: {$ref: '#/components/schemas/RobotRef'}}
     LegRequest:
       type: object
       required: [container_id, from_handoff_point_id, to_handoff_point_id]
@@ -236,13 +246,14 @@ components:
           properties: {series_name: {type: string}, max_speed: {type: number}, max_load_mass: {type: number}}
     Fleet:
       type: object
-      required: [fleet_id, map_id, map_version, handoff_points, robots, capacity]
+      required: [fleet_id, map_id, map_version, handoff_points, robots, areas, capacity]
       properties:
         fleet_id: {type: string}
         map_id: {type: string}
         map_version: {type: string}
         handoff_points: {type: array, items: {type: string}}
         robots: {type: array, items: {$ref: '#/components/schemas/Robot'}, description: Without factsheets.}
+        areas: {type: array, items: {$ref: '#/components/schemas/Area'}, description: 'The map''s traffic areas, sorted by area id.'}
         capacity:
           type: object
           required: [robots_total, robots_online, robots_available, robots_charging, robots_held, legs_queued, legs_active]

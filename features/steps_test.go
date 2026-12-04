@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"reflect"
 	"time"
 
 	"github.com/cucumber/godog"
@@ -158,6 +159,58 @@ func (w *world) robotIs(serial, state string) error {
 	return nil
 }
 
+// areaFloor is a floor with two traffic areas: dock, robot-only over the parking nodes P1 and P2
+// (0.5 m/s, at most 2 robots), and aisle, shared over the waypoint A, without limits.
+func (w *world) areaFloor(dock, aisle string) error {
+	m, err := fleetmap.New(fleetmap.Spec{FleetID: "AMR1", MapID: "S1", Version: "v1",
+		Nodes: []fleetmap.Node{{ID: "P1", Kind: fleetmap.Parking}, {ID: "P2", X: 2, Kind: fleetmap.Parking},
+			{ID: "A", X: 1, Y: 2, Kind: fleetmap.Waypoint}, {ID: "ST1", X: 1, Y: 4, Kind: fleetmap.Station, HandoffPoint: "ST1"}},
+		Edges: []fleetmap.Edge{{ID: "P1-A", A: "P1", B: "A"}, {ID: "P2-A", A: "P2", B: "A"}, {ID: "A-ST1", A: "A", B: "ST1"}},
+		Areas: []fleetmap.AreaSpec{{ID: dock, Kind: fleetmap.AreaRobotOnly, Nodes: []string{"P1", "P2"}, MaxSpeed: 0.5, MaxRobots: 2},
+			{ID: aisle, Kind: fleetmap.AreaShared, Nodes: []string{"A"}}}})
+	if err != nil {
+		return err
+	}
+	return w.start(m, 2)
+}
+
+func (w *world) area(id string) (usecases.AreaView, error) {
+	f, err := w.svc.Fleet(context.Background(), "AMR1")
+	if err != nil {
+		return usecases.AreaView{}, err
+	}
+	for _, a := range f.Areas {
+		if a.AreaID == id {
+			return a, nil
+		}
+	}
+	return usecases.AreaView{}, fmt.Errorf("the fleet lists no area %s", id)
+}
+
+func (w *world) areaUnlimited(id, kind string) error {
+	a, err := w.area(id)
+	if err != nil {
+		return err
+	}
+	if a.Kind != kind || a.MaxSpeed != nil || a.MaxRobots != nil || len(a.RobotsInside) != 0 {
+		return fmt.Errorf("area %s = %+v, want %s without limits and nobody inside", id, a, kind)
+	}
+	return nil
+}
+
+func (w *world) areaLimited(id, kind string, speed float64, robots int, s1, s2 string) error {
+	a, err := w.area(id)
+	if err != nil {
+		return err
+	}
+	want := []robot.ID{{Manufacturer: "EMU", SerialNumber: s1}, {Manufacturer: "EMU", SerialNumber: s2}}
+	if a.Kind != kind || a.MaxSpeed == nil || *a.MaxSpeed != speed || a.MaxRobots == nil || *a.MaxRobots != robots ||
+		!reflect.DeepEqual(a.RobotsInside, want) {
+		return fmt.Errorf("area %s = %+v, want %s limited to %v m/s and %d robots with %s and %s inside", id, a, kind, speed, robots, s1, s2)
+	}
+	return nil
+}
+
 func (w *world) published(n int, name, container string) error {
 	got := 0
 	for _, e := range w.events.All() {
@@ -289,6 +342,9 @@ func initializeScenario(sc *godog.ScenarioContext) {
 	sc.Step(`^the leg of "(\w+)" failed with "([A-Z_]+)" because of "([A-Z_]+)"$`, w.failedBecause)
 	sc.Step(`^robot "(\w+)" reports a protective field violation$`, w.fieldViolation)
 	sc.Step(`^robot "(\w+)" is "([A-Z_]+)"$`, w.robotIs)
+	sc.Step(`^a floor with the areas "(\w+)" and "(\w+)"$`, w.areaFloor)
+	sc.Step(`^the fleet lists area "(\w+)" as "(\w+)" without limits and nobody inside$`, w.areaUnlimited)
+	sc.Step(`^the fleet lists area "(\w+)" as "(\w+)" limited to ([\d.]+) m/s and (\d+) robots with "(\w+)" and "(\w+)" inside$`, w.areaLimited)
 	sc.Step(`^the leg of "(\w+)" is cancelled$`, w.cancel)
 	sc.Step(`^cancelling the leg of "(\w+)" is refused with "([a-z-]+)"$`, w.cancelRefused)
 	sc.Step(`^(\d+) "(\w+)" events? (?:was|were) published for "(\w+)"$`, w.published)

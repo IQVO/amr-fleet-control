@@ -105,6 +105,13 @@ Feature: amr-fleet-control assigns legs to robots and keeps them out of each oth
     When 1 second passes
     Then the leg of "C1" failed with "ROBOT_BLOCKED" because of "SAFETY_FIELD_VIOLATION"
 
+  Scenario: the fleet lists its areas with their limits and the robots inside them
+    Given a floor with the areas "DOCK" and "AISLE"
+    And robot "R1" is online at "P1" with 90% battery
+    And robot "R2" is online at "P2" with 90% battery
+    Then the fleet lists area "AISLE" as "SHARED" without limits and nobody inside
+    And the fleet lists area "DOCK" as "ROBOT_ONLY" limited to 0.5 m/s and 2 robots with "R1" and "R2" inside
+
   # carry (Task 10 review): the acceptance rows the scenarios above leave unpinned.
   Scenario: a second leg for a container that already has an open leg is refused at once
     Given the example floor

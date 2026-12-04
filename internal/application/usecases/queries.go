@@ -29,6 +29,7 @@ type FleetView struct {
 	FleetID, MapID, MapVersion string
 	HandoffPoints              []string
 	Robots                     []RobotView
+	Areas                      []AreaView
 	Capacity                   capacity.Snapshot
 }
 
@@ -84,7 +85,7 @@ func (s *Service) OpenLegs(ctx context.Context, fleetID string) ([]LegView, erro
 	return out, nil
 }
 
-// Fleet reads the fleet with live capacity counts.
+// Fleet reads the fleet with live capacity counts and its traffic areas.
 func (s *Service) Fleet(ctx context.Context, fleetID string) (FleetView, error) {
 	if err := s.fleet(fleetID); err != nil {
 		return FleetView{}, err
@@ -97,8 +98,12 @@ func (s *Service) Fleet(ctx context.Context, fleetID string) (FleetView, error) 
 	if err != nil {
 		return FleetView{}, err
 	}
+	areas, err := s.areaViews(ctx, fleetID, rs)
+	if err != nil {
+		return FleetView{}, err
+	}
 	f := FleetView{FleetID: s.m.FleetID(), MapID: s.m.MapID(), MapVersion: s.m.Version(), HandoffPoints: s.m.HandoffPoints(),
-		Robots: []RobotView{}, Capacity: capacity.Compute(rs, s.cfg.ChargeLow, ms, s.d.Clock.Now().UTC())}
+		Robots: []RobotView{}, Areas: areas, Capacity: capacity.Compute(rs, s.cfg.ChargeLow, ms, s.d.Clock.Now().UTC())}
 	for _, r := range rs {
 		f.Robots = append(f.Robots, s.robotView(r))
 	}

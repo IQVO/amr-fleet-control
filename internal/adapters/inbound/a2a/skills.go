@@ -207,9 +207,18 @@ func fleetDTO(v usecases.FleetView) map[string]any {
 	for _, r := range v.Robots {
 		robots = append(robots, robotDTO(r))
 	}
+	areas := make([]map[string]any, 0, len(v.Areas))
+	for _, a := range v.Areas {
+		inside := make([]string, 0, len(a.RobotsInside))
+		for _, id := range a.RobotsInside {
+			inside = append(inside, id.Key())
+		}
+		areas = append(areas, map[string]any{"areaId": a.AreaID, "kind": a.Kind, "maxSpeed": a.MaxSpeed, "maxRobots": a.MaxRobots,
+			"robotsInside": inside})
+	}
 	c := v.Capacity
 	return map[string]any{"fleetId": v.FleetID, "mapId": v.MapID, "mapVersion": v.MapVersion, "handoffPoints": v.HandoffPoints,
-		"robots": robots, "capacity": map[string]any{"robotsTotal": c.RobotsTotal, "robotsOnline": c.RobotsOnline,
+		"robots": robots, "areas": areas, "capacity": map[string]any{"robotsTotal": c.RobotsTotal, "robotsOnline": c.RobotsOnline,
 			"robotsAvailable": c.RobotsAvailable, "robotsCharging": c.RobotsCharging, "robotsHeld": c.RobotsHeld,
 			"legsQueued": c.LegsQueued, "legsActive": c.LegsActive}}
 }

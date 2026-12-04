@@ -8,7 +8,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Read the fleet: map id and version, the handoff points (AS/RS ports and stations), every robot with its connection, PackML state (IDLE, EXECUTE, SUSPENDED = charging, HELD = a blocking error, STOPPED = offline or stale), battery, node and errors, and the capacity counts. Read-only; an unknown fleet fails with fleet-not-found.",
+    "description": "Read the fleet: map id and version, the handoff points (AS/RS ports and stations), every robot with its connection, PackML state (IDLE, EXECUTE, SUSPENDED = charging, HELD = a blocking error, STOPPED = offline or stale), battery, node and errors, the traffic areas with their kind, limits and the robots inside them, and the capacity counts. Read-only; an unknown fleet fails with fleet-not-found.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {

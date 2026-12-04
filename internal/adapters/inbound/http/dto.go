@@ -135,15 +135,36 @@ type fleetResponse struct {
 	MapVersion    string           `json:"map_version"`
 	HandoffPoints []string         `json:"handoff_points"`
 	Robots        []robotResponse  `json:"robots"`
+	Areas         []areaResponse   `json:"areas"`
 	Capacity      capacityResponse `json:"capacity"`
+}
+
+// areaResponse is one traffic area of the map (ADR 0007); a limit of 0 is published as null.
+type areaResponse struct {
+	AreaID       string     `json:"area_id"`
+	Kind         string     `json:"kind"`
+	MaxSpeed     *float64   `json:"max_speed"`
+	MaxRobots    *int       `json:"max_robots"`
+	RobotsInside []robotRef `json:"robots_inside"`
 }
 
 func toFleet(v usecases.FleetView) fleetResponse {
 	c := v.Capacity
 	out := fleetResponse{FleetID: v.FleetID, MapID: v.MapID, MapVersion: v.MapVersion, HandoffPoints: v.HandoffPoints, Robots: []robotResponse{},
-		Capacity: capacityResponse{c.RobotsTotal, c.RobotsOnline, c.RobotsAvailable, c.RobotsCharging, c.RobotsHeld, c.LegsQueued, c.LegsActive}}
+		Areas: []areaResponse{}, Capacity: capacityResponse{c.RobotsTotal, c.RobotsOnline, c.RobotsAvailable, c.RobotsCharging, c.RobotsHeld, c.LegsQueued, c.LegsActive}}
 	for _, r := range v.Robots {
 		out.Robots = append(out.Robots, toRobot(r, false))
+	}
+	for _, a := range v.Areas {
+		out.Areas = append(out.Areas, toArea(a))
+	}
+	return out
+}
+
+func toArea(v usecases.AreaView) areaResponse {
+	out := areaResponse{AreaID: v.AreaID, Kind: v.Kind, MaxSpeed: v.MaxSpeed, MaxRobots: v.MaxRobots, RobotsInside: []robotRef{}}
+	for _, id := range v.RobotsInside {
+		out.RobotsInside = append(out.RobotsInside, robotRef{Manufacturer: id.Manufacturer, SerialNumber: id.SerialNumber})
 	}
 	return out
 }

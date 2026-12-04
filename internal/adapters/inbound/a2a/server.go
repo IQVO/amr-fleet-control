@@ -48,7 +48,7 @@ func Card(cfg Config) *a2a.AgentCard {
 		Skills: []a2a.AgentSkill{
 			{
 				ID: skillGetFleet, Name: "Read the fleet",
-				Description: "The map version, handoff points, every robot's PackML state, battery and errors, and the capacity counts. Arguments: fleetId (required). Answers a fleet-not-found problem for a fleet the map does not name. Persists nothing.",
+				Description: "The map version, handoff points, every robot's PackML state, battery and errors, the traffic areas with their kind, limits and the robots inside them, and the capacity counts. Arguments: fleetId (required). Answers a fleet-not-found problem for a fleet the map does not name. Persists nothing.",
 				Tags:        []string{"amr-fleet-control", "fleet", "capacity", "read", "authority:L1"},
 				InputModes:  []string{contentTypeJSON},
 				Examples:    []string{`{"skill":"get_fleet","arguments":{"fleetId":"AMR1"}}`},
