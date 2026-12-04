@@ -1,6 +1,8 @@
 package postgres
 
 import (
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/IQVO/amr-fleet-control/internal/application/ports"
@@ -15,5 +17,19 @@ var _ ports.Reservations = (*Reservations)(nil)
 func TestReservationsIsGetOnly(t *testing.T) {
 	if _, ok := any((*Reservations)(nil)).(ports.Fleets); ok {
 		t.Fatal("*postgres.Reservations must not be ports.Fleets: the agent roots get no Lock and no Save")
+	}
+}
+
+// The type assertion above refuses only the FULL ports.Fleets (Lock AND Save): a type that grew Save
+// alone, or Lock alone, is not ports.Fleets and passes it. So the method set itself is pinned here, on
+// the pointer type: Get has a pointer receiver, and so would any Lock or Save that grew on it.
+func TestReservationsExposesGetAndNothingElse(t *testing.T) {
+	tp := reflect.TypeOf((*Reservations)(nil))
+	var got []string
+	for i := 0; i < tp.NumMethod(); i++ {
+		got = append(got, tp.Method(i).Name)
+	}
+	if strings.Join(got, ",") != "Get" {
+		t.Fatalf("*postgres.Reservations has methods %v, want exactly [Get]: the agent roots get no Lock and no Save", got)
 	}
 }
