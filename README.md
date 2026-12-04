@@ -67,7 +67,7 @@ on every JSON log line written under a span, and the counter `amr_fleet_control.
 | `POST /fleets/{fleetId}/legs` | request a leg (202, or 422 at once) |
 | `GET /fleets/{fleetId}/legs/{legId}` | read a leg |
 | `POST /fleets/{fleetId}/legs/{legId}/cancellation` | cancel (200 cancelled, 202 robot asked) |
-| `GET /fleets/{fleetId}` | the fleet: map version, handoff points, robots, capacity |
+| `GET /fleets/{fleetId}` | the fleet: map version, handoff points, robots, capacity, areas |
 | `GET /fleets/{fleetId}/robots/{manufacturer}/{serialNumber}` | one robot |
 
 Every POST takes `Idempotency-Key`; 2xx and FINAL refusals replay for 24 hours with `Idempotency-Replayed: true`,

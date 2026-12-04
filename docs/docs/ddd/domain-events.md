@@ -95,7 +95,7 @@ Examples: [events](/docs/api-reference/events).
 | `connection` | string | yes | one of `ONLINE`, `OFFLINE`, `CONNECTION_BROKEN` |
 | `battery_percent` | number | yes | minimum 0; maximum 100 |
 | `charging` | boolean | yes |  |
-| `error_types` | array of string | yes |  |
+| `error_types` | array of string | yes | the robot's active error types, once each; the safety types `SAFETY_FIELD_VIOLATION` and `EMERGENCY_STOP` travel here too |
 | `changed_at` | string | yes | date-time |
 | `robot_timestamp` | string | no | date-time; The VDA 5050 header timestamp of the robot state the fact came from (the emulator's simulated time); absent when no robot state carried it. |
 

@@ -17,6 +17,12 @@
   enters only under an area restriction; `SHARED`: shared under limits), an optional speed limit and an optional robot
   limit; map data, not a VDA 5050 zone. **Area speed limit** — `maxSpeed` of an area, baked into its edges.
   **Area robot limit** — `maxRobots` of an area (0 = no limit).
+- **Safety state** — the VDA 5050 `safetyState` of a state: a **protective field violation** (`fieldViolation`) or an
+  **emergency stop** (`activeEmergencyStop` other than `NONE`) is carried into the registry as a CRITICAL robot error of
+  type `SAFETY_FIELD_VIOLATION` / `EMERGENCY_STOP`, ahead of the robot's own errors, so HELD, the ROBOT_BLOCKED timeout
+  and `error_types` apply unchanged (ADR 0007 decision 8). Not a safety function.
+- **Inside** — a robot holds a node or an edge of an area (`FleetMap.Inside`, `FleetMap.HoldsAny`); the fleet view lists
+  every area with its limits and the robots inside it.
 - **Factsheet** — a robot's published capabilities (subset: series name, max speed, max load mass).
 
 ## Aggregates

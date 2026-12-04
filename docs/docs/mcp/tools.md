@@ -31,7 +31,7 @@ registry the warehouse-docs agent catalogue reads). Inputs are camelCase; unknow
 
 | Tool | Arguments | Answer |
 | --- | --- | --- |
-| `get_fleet` | `fleetId` | `fleetId`, `mapId`, `mapVersion`, `handoffPoints`, `robots[]` (each as `get_robot`, factsheet included when known; the REST fleet view omits it), `capacity` (`robotsTotal`, `robotsOnline`, `robotsAvailable`, `robotsCharging`, `robotsHeld`, `legsQueued`, `legsActive`) |
+| `get_fleet` | `fleetId` | `fleetId`, `mapId`, `mapVersion`, `handoffPoints`, `robots[]` (each as `get_robot`, factsheet included when known; the REST fleet view omits it), `areas[]` (`areaId`, `kind`, `maxSpeed`, `maxRobots`, `robotsInside` as robot keys; a limit the map does not set is `null`), `capacity` (`robotsTotal`, `robotsOnline`, `robotsAvailable`, `robotsCharging`, `robotsHeld`, `legsQueued`, `legsActive`) |
 | `list_open_legs` | `fleetId` | `legs[]`: the QUEUED, ASSIGNED, PICKED_UP and CANCEL_REQUESTED legs in acceptance order, each as `get_leg` |
 | `get_leg` | `fleetId`, `legId` | `legId`, `fleetId`, `containerId`, `from`, `to`, `status`, `mapVersion`, `acceptedAt`; when set: `reference`, `robot` (`<manufacturer>/<serialNumber>`), `reason`, `robotError`, `assignedAt`, `pickedUpAt`, `endedAt` |
 | `get_robot` | `fleetId`, `manufacturer`, `serialNumber` | `robot`, `connection`, `state`, `batteryPercent`, `charging`, `available`, `errorTypes`, `lastSeenAt`; when set: `nodeId`, `missionId`, `factsheet` (`seriesName`, `maxSpeed`, `maxLoadMass`) |

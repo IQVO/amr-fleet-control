@@ -103,6 +103,8 @@ classDiagram
     Driving, Pending
     Battery, Charging
     LoadIDs, Errors, Actions, InstantActions
+    Errors : the robot's errors[], preceded by the safety types
+    SAFETY_FIELD_VIOLATION, EMERGENCY_STOP (from safetyState)
   }
   class RobotStateChanged {
     Robot ID
@@ -147,6 +149,19 @@ classDiagram
     +Compute(robots, low, missions, at)$
     +Next(prev, hadPrev, next)$
   }
+  class FleetView {
+    FleetID, MapID, MapVersion
+    HandoffPoints []string
+    Robots []RobotView
+    Areas []AreaView
+    Capacity CapacitySnapshot
+  }
+  class AreaView {
+    AreaID, Kind
+    MaxSpeed *float64
+    MaxRobots *int
+    RobotsInside []robot.ID
+  }
   class Dispatch {
     +Choose(map, pickup, candidates)$ Candidate
     +Plan(map, start, targets, avoid)$ []Step
@@ -169,6 +184,10 @@ classDiagram
   Mission --> Robot : robot.ID
   CapacitySnapshot ..> Robot
   CapacitySnapshot ..> Mission
+  FleetView *-- CapacitySnapshot
+  FleetView "1" *-- "many" AreaView
+  FleetView ..> Robot : robot.ID
+  AreaView ..> Robot : robot.ID, by key
   Dispatch ..> Map
 ```
 
@@ -178,6 +197,7 @@ classDiagram
 | `fleetmap.AreaKind` | `ROBOT_ONLY`, `SHARED` |
 | `robot.Connection` | `ONLINE`, `OFFLINE`, `CONNECTION_BROKEN` |
 | `robot.State` | `IDLE`, `EXECUTE`, `SUSPENDED`, `HELD`, `STOPPED` |
+| `robot.ErrType*` (the safety types, derived from `safetyState`) | `SAFETY_FIELD_VIOLATION`, `EMERGENCY_STOP` |
 | `mission.Kind` | `LEG`, `CHARGE`, `PARK` |
 | `mission.Status` | `QUEUED`, `ASSIGNED`, `PICKED_UP`, `CANCEL_REQUESTED`, `DONE`, `FAILED`, `CANCELLED` |
 | `mission.Reason` | `CANCELLED`, `ROBOT_BLOCKED`, `ROBOT_FAULT`, `ROBOT_OFFLINE`, `ORDER_REJECTED`, `PICK_FAILED`, `DROP_FAILED`, `MAP_VERSION_RETIRED` |

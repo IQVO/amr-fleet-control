@@ -51,7 +51,7 @@ func (d Deps) registerTools(server *mcp.Server) {
 	addTool(server, &mcp.Tool{Name: "get_fleet", Meta: authorityMeta(authorityL1),
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: &closedWorld},
 		Description: "Read the fleet: map id and version, the handoff points (AS/RS ports and stations), every robot with its " +
-			"connection, PackML state (IDLE, EXECUTE, SUSPENDED = charging, HELD = a blocking error, STOPPED = offline or stale), " +
+			"connection, PackML state (IDLE, EXECUTE, SUSPENDED = charging, HELD = a blocking error: a robot error, a protective field violation or an emergency stop, STOPPED = offline or stale), " +
 			"battery, node and errors, the traffic areas with their kind, limits and the robots inside them, and the capacity counts. " +
 			"Read-only; an unknown fleet fails with fleet-not-found."}, d.getFleet)
 	addTool(server, &mcp.Tool{Name: "list_open_legs", Meta: authorityMeta(authorityL1),

@@ -11,7 +11,7 @@ Routes (apis/openapi.yaml), each to one `usecases.Service` method — the subsys
 relationship 4, the same shape as asrs-control's relationship 5:
 
 - `GET /healthz` -> liveness; `GET /readyz` -> Postgres, Kafka and the MQTT link
-- `GET /fleets/{fleetId}` -> `Fleet` (robots, handoff points, capacity)
+- `GET /fleets/{fleetId}` -> `Fleet` (robots, handoff points, areas with their kind, limits and the robots inside, capacity)
 - `POST /fleets/{fleetId}/legs` -> `RequestLeg`; 202
 - `GET /fleets/{fleetId}/legs/{legId}` -> `Leg`
 - `POST /fleets/{fleetId}/legs/{legId}/cancellation` -> `CancelLeg`; 200 cancelled at once, 202 robot asked

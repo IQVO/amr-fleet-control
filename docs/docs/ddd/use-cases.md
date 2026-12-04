@@ -89,5 +89,5 @@ a port, station or waypoint at the nearest free parking node (PARK mission).
 | --- | --- | --- |
 | `Leg(fleetId, legId)` | one leg | `ErrFleetNotFound`, `ErrLegNotFound` (also for an internal mission id) |
 | `OpenLegs(fleetId)` | the open legs in acceptance order (never an internal mission) | `ErrFleetNotFound` |
-| `Fleet(fleetId)` | map id and version, sorted handoff points, every robot, live capacity counts | `ErrFleetNotFound` |
+| `Fleet(fleetId)` | map id and version, sorted handoff points, every robot, the map's traffic areas by id with their kind, limits (none = null) and the robots holding an element of each (`FleetMap.Inside` on the fleet row's reservations), live capacity counts | `ErrFleetNotFound` |
 | `Robot(fleetId, id)` | one robot with its factsheet | `ErrFleetNotFound`, `ErrRobotNotFound` |
