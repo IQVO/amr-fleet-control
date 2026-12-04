@@ -36,6 +36,24 @@ func (f *FleetMap) SetClosing(areaID string, insiders []string) {
 // SetOpen marks the area open again: its robot limit, if any, is all that applies.
 func (f *FleetMap) SetOpen(areaID string) { delete(f.closing, areaID) }
 
+// Occupy records that the robot stands on the node. Where a robot stands is a fact, not a request, so the
+// admission rule does not apply: a robot found in a full or a closing area (after a restart, a map change
+// that lowered a limit, or a push) still holds the node it stands on and nobody else is sent there. A node
+// another robot holds is still refused.
+func (f *FleetMap) Occupy(robot, node string) error {
+	if robot == "" {
+		return fmt.Errorf("%w: a reservation needs a robot", ErrUnknownElement)
+	}
+	if !f.m.hasNode(node) {
+		return fmt.Errorf("%w: node %s", ErrUnknownElement, node)
+	}
+	if h, ok := f.nodes[node]; ok && h != robot {
+		return fmt.Errorf("%w: node %s is held by %s", ErrReserved, node, h)
+	}
+	f.nodes[node] = robot
+	return nil
+}
+
 // Closing returns the ids of the closing areas, sorted; never nil.
 func (f *FleetMap) Closing() []string { return sortedKeys(f.closing) }
 

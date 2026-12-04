@@ -151,12 +151,7 @@ func (u *unit) assignAll() error {
 		if ms.Status() != mission.Queued || len(cands) == 0 {
 			continue
 		}
-		c, ok := dispatch.Choose(u.s.m, ms.PickupNode(), cands, u.avoidFor)
-		if !ok {
-			continue
-		}
-		route, ok := dispatch.Plan(u.s.m, c.Node, []dispatch.Target{{Node: ms.PickupNode(), Action: mission.ActionPick},
-			{Node: ms.DropNode(), Action: mission.ActionDrop}}, u.avoidFor(c.Robot.Key()))
+		c, route, ok := u.serve(ms, cands)
 		if !ok {
 			continue
 		}

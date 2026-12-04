@@ -232,7 +232,7 @@ func (u *unit) hold(r *robot.Robot) {
 	if r.Node() == "" {
 		return
 	}
-	if err := u.fm.Reserve(key, []string{r.Node()}, nil); err != nil {
+	if err := u.fm.Occupy(key, r.Node()); err != nil {
 		u.s.d.Log.Warn("a robot stands on a node it cannot hold", "robot", sanitizeLog(key), "node", sanitizeLog(r.Node()), "err", sanitizeErr(err))
 	}
 }
