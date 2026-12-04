@@ -60,17 +60,18 @@ func TestInsideListsTheDistinctRobotsHoldingAnElementOfTheArea(t *testing.T) {
 }
 
 func TestInsideSortsThreeRobots(t *testing.T) {
+	// A2 has no robot limit: through Reserve, a limited area of two cannot hold three robots.
 	f := fleetmap.NewFleetMap(mustMap(t, twoAreas()))
 	for r, res := range map[string]struct{ nodes, edges []string }{
-		r3: {[]string{"N1"}, nil}, r1: {[]string{"N2"}, nil}, r2: {nil, []string{"N1-N2"}},
+		r3: {[]string{"N3"}, nil}, r1: {[]string{"N4"}, nil}, r2: {nil, []string{"N3-N4"}},
 	} {
 		if err := f.Reserve(r, res.nodes, res.edges); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for i := 0; i < 8; i++ {
-		if got := f.Inside("A1"); !reflect.DeepEqual(got, []string{r1, r2, r3}) {
-			t.Fatalf("Inside(A1) = %q, want the three robots by key", got)
+		if got := f.Inside("A2"); !reflect.DeepEqual(got, []string{r1, r2, r3}) {
+			t.Fatalf("Inside(A2) = %q, want the three robots by key", got)
 		}
 	}
 }
