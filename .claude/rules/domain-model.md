@@ -26,7 +26,7 @@
   (`Map`, immutable): nodes, undirected edges and traffic areas (ADR 0007) — a named, disjoint set of nodes and edges
   with a kind (`ROBOT_ONLY`, `SHARED`), validated at `fleetmap.New`; an area's speed limit is baked into its edges
   (the lower non-zero of the edge's own `maxSpeed` and the area's, which is what the order carries), and its robot
-  limit is enforced by the admission rule.
+  limit will be enforced by the admission rule (ADR 0007 decision 5, a later change of this context).
 - **Robot** (`internal/domain/robot`): one mission at a time (inv. 1); PackML state STOPPED/HELD/SUSPENDED/
   EXECUTE/IDLE; never assignable below the charge threshold (inv. 4).
 - **Mission** (`internal/domain/mission`): QUEUED → ASSIGNED → PICKED_UP → DONE; any open → FAILED; QUEUED →

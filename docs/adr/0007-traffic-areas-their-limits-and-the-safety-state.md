@@ -22,7 +22,8 @@ with the next change of this context; the area closures are ADR 0008.
    duplicate id; an id outside `[A-Z0-9_]+`; an unknown kind; no nodes; an unknown node id; an unknown edge id;
    an edge of the area with an end node outside the area; a node or an edge in two areas (areas are disjoint);
    a negative or a non-finite `maxSpeed`; a negative `maxRobots`. `maxSpeed` 0 or absent means no limit, and so
-   does `maxRobots` 0 or absent.
+   does `maxRobots` 0 or absent. The file decoder refuses a `maxRobots` that is not an integer (a fractional
+   part, not a number, infinite or beyond int32) as a parse error, before `fleetmap.New` runs.
 4. **An area's speed limit is baked into its edges.** After validation, every edge of an area with a non-zero
    `maxSpeed` stores `min(non-zero(edge.MaxSpeed), area.MaxSpeed)`: an edge's own 0 means "no limit", so the
    area's limit applies alone, and an edge slower than its area keeps its own. The stored value is what the
