@@ -33,6 +33,14 @@ var agentWriteVerbs = []string{"Save", "Insert", "Exec", "Begin", "BeginTx", "Co
 	"RequestLeg", "CancelLeg", "HandleState", "HandleConnection", "HandleFactsheet", "Tick", "Recover", "UnitOfWork", "AfterCommit",
 	"Query", "QueryRow", "Acquire", "AcquireFunc", "AcquireAllIdle", "Conn", "PgConn", "ExecParams", "Hijack"}
 
+// agentWriteVerbsPinned is a second, deliberate copy of the list. The fixtures generated from
+// agentWriteVerbs shrink with it, so a verb deleted there would delete its own refusal and nothing
+// would fail; the fixtures generated from this copy do not.
+var agentWriteVerbsPinned = []string{"Save", "Insert", "Exec", "Begin", "BeginTx", "CopyFrom", "SendBatch", "Enqueue",
+	"Append", "Lock", "Purge", "Delete", "Update",
+	"RequestLeg", "CancelLeg", "HandleState", "HandleConnection", "HandleFactsheet", "Tick", "Recover", "UnitOfWork", "AfterCommit",
+	"Query", "QueryRow", "Acquire", "AcquireFunc", "AcquireAllIdle", "Conn", "PgConn", "ExecParams", "Hijack"}
+
 // agentWriteVerbAllowances maps an exact selector expression (types.ExprString) to why it is not a write. Empty:
 // no agent source needs one today.
 var agentWriteVerbAllowances = map[string]string{}
@@ -97,6 +105,9 @@ func TestAgentReadOnlySensorRefusesWriteMethodsAndRawDrivers(t *testing.T) {
 	}
 	for _, verb := range agentWriteVerbs {
 		bad["the write verb "+verb] = "package x\nfunc f(v repo) { _ = v." + verb + " }\n"
+	}
+	for _, verb := range agentWriteVerbsPinned {
+		bad["the write verb "+verb+", written out"] = "package x\nfunc f(v repo) { _ = v." + verb + " }\n"
 	}
 	for name, src := range bad {
 		if got, err := agentSourceViolations(mcpSurface, "fixture.go", src); err != nil || len(got) == 0 {
