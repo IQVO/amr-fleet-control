@@ -120,6 +120,32 @@ func TestBlockingErrorsHoldTheRobotAndRecordWhen(t *testing.T) {
 	}
 }
 
+// ADR 0007 decision 8: the safety state reaches the robot as CRITICAL errors of its own types, so
+// the existing rules hold it: HELD while one is active, the type listed once by ErrorTypes.
+func TestASafetyErrorHoldsTheRobotAndIsListedOnce(t *testing.T) {
+	r := online(t)
+	rep := idleReport(90)
+	rep.Errors = []robot.Error{{Type: robot.ErrTypeSafetyFieldViolation, Level: robot.LevelCritical},
+		{Type: robot.ErrTypeSafetyFieldViolation, Level: robot.LevelCritical}}
+	e := changed(t, r.ApplyReport(rep, "P1", t0.Add(time.Minute)))
+	if e.State != robot.Held || !reflect.DeepEqual(e.ErrorTypes, []string{robot.ErrTypeSafetyFieldViolation}) {
+		t.Fatalf("a field violation = %+v", e)
+	}
+	if b, ok := r.Report().Blocking(); !ok || b != robot.ErrTypeSafetyFieldViolation {
+		t.Fatalf("Blocking = %q %v, want the field violation", b, ok)
+	}
+	changed(t, r.ApplyReport(idleReport(90), "P1", t0.Add(2*time.Minute)))
+	rep.Errors = []robot.Error{{Type: robot.ErrTypeEmergencyStop, Level: robot.LevelCritical}}
+	if e := changed(t, r.ApplyReport(rep, "P1", t0.Add(3*time.Minute))); e.Previous != robot.Idle || e.State != robot.Held ||
+		!reflect.DeepEqual(e.ErrorTypes, []string{robot.ErrTypeEmergencyStop}) {
+		t.Fatalf("an emergency stop = %+v", e)
+	}
+	changed(t, r.ApplyReport(idleReport(90), "P1", t0.Add(4*time.Minute)))
+	if r.State() != robot.Idle {
+		t.Fatalf("after the safety state cleared = %s", r.State())
+	}
+}
+
 func TestChargingSuspendsAndAMissionExecutes(t *testing.T) {
 	r := online(t)
 	evs, err := r.Assign("leg-1", t0)

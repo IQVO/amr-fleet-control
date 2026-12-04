@@ -52,6 +52,10 @@ func TestEveryFactIsOneCloudEventOnBothTopics(t *testing.T) {
 		{robot.RobotStateChanged{Robot: r1, State: robot.Held, Previous: robot.Execute, Connection: robot.ConnectionOnline, Battery: 42.5, ErrorTypes: []string{"ROBOT_BLOCKED"}, At: at, RobotTime: sim},
 			"robot.RobotStateChanged", "EMU/R1",
 			`{"fleet_id":"AMR1","robot":{"manufacturer":"EMU","serial_number":"R1"},"state":"HELD","previous_state":"EXECUTE","connection":"ONLINE","battery_percent":42.5,"charging":false,"error_types":["ROBOT_BLOCKED"],"changed_at":"2026-11-20T08:00:01Z","robot_timestamp":"2026-11-20T09:00:10.5Z"}`},
+		// ADR 0007 decision 8: the safety types travel in the open error_types array, like every other type.
+		{robot.RobotStateChanged{Robot: r1, State: robot.Held, Previous: robot.Execute, Connection: robot.ConnectionOnline, Battery: 42.5, ErrorTypes: []string{robot.ErrTypeSafetyFieldViolation}, At: at, RobotTime: sim},
+			"robot.RobotStateChanged", "EMU/R1",
+			`{"fleet_id":"AMR1","robot":{"manufacturer":"EMU","serial_number":"R1"},"state":"HELD","previous_state":"EXECUTE","connection":"ONLINE","battery_percent":42.5,"charging":false,"error_types":["SAFETY_FIELD_VIOLATION"],"changed_at":"2026-11-20T08:00:01Z","robot_timestamp":"2026-11-20T09:00:10.5Z"}`},
 		{robot.RobotStateChanged{Robot: r1, State: robot.Stopped, Previous: robot.Idle, Connection: robot.ConnectionOnline, ErrorTypes: []string{}, At: at},
 			"robot.RobotStateChanged", "EMU/R1",
 			`{"fleet_id":"AMR1","robot":{"manufacturer":"EMU","serial_number":"R1"},"state":"STOPPED","previous_state":"IDLE","connection":"ONLINE","battery_percent":0,"charging":false,"error_types":[],"changed_at":"2026-11-20T08:00:01Z"}`},

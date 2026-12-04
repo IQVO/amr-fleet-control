@@ -11,6 +11,7 @@ import (
 	"github.com/cucumber/godog"
 
 	"github.com/IQVO/amr-fleet-control/internal/adapters/outbound/memory"
+	"github.com/IQVO/amr-fleet-control/internal/adapters/vda5050"
 	"github.com/IQVO/amr-fleet-control/internal/application/usecases"
 	"github.com/IQVO/amr-fleet-control/internal/application/vda"
 	"github.com/IQVO/amr-fleet-control/internal/config"
@@ -120,6 +121,41 @@ func (w *world) failedWith(container, reason string) error {
 		return nil
 	}
 	return fmt.Errorf("leg of %s: %s %s, want failed %s", container, m.Status(), m.Reason(), reason)
+}
+
+// failedBecause is failedWith with the robot error the failure names (ROBOT_BLOCKED names the
+// robot's blocking error type).
+func (w *world) failedBecause(container, reason, robotErr string) error {
+	m, err := w.leg(container)
+	if err != nil {
+		return err
+	}
+	if !m.Open() && string(m.Reason()) == reason && m.RobotError() == robotErr {
+		return nil
+	}
+	return fmt.Errorf("leg of %s: %s %s, want failed %s because of %s", container, m.Status(), m.Reason(), reason, robotErr)
+}
+
+// fieldViolation reports a VDA 5050 state whose safetyState.fieldViolation is true, decoded by the
+// real codec: the safety state reaches the robot as a CRITICAL error of its own type.
+func (w *world) fieldViolation(serial string) error {
+	st, err := vda5050.DecodeState([]byte(`{"headerId":0,"timestamp":"2026-11-20T09:00:00.000Z","version":"3.0.0","manufacturer":"EMU","serialNumber":"R1",
+		"safetyState":{"activeEmergencyStop":"NONE","fieldViolation":true}}`))
+	if err != nil {
+		return err
+	}
+	return w.bots[serial].send(func(r *robot.Report) { r.Errors = append(r.Errors, st.Report.Errors...) })
+}
+
+func (w *world) robotIs(serial, state string) error {
+	v, err := w.svc.Robot(context.Background(), "AMR1", robot.ID{Manufacturer: "EMU", SerialNumber: serial})
+	if err != nil {
+		return err
+	}
+	if v.State != state {
+		return fmt.Errorf("robot %s is %s, want %s", serial, v.State, state)
+	}
+	return nil
 }
 
 func (w *world) published(n int, name, container string) error {
@@ -250,6 +286,9 @@ func initializeScenario(sc *godog.ScenarioContext) {
 	sc.Step(`^the leg of "(\w+)" is assigned to "(\w+)"$`, w.assignedTo)
 	sc.Step(`^the leg of "(\w+)" is "([A-Z_]+)"$`, w.legIs)
 	sc.Step(`^the leg of "(\w+)" failed with "([A-Z_]+)"$`, w.failedWith)
+	sc.Step(`^the leg of "(\w+)" failed with "([A-Z_]+)" because of "([A-Z_]+)"$`, w.failedBecause)
+	sc.Step(`^robot "(\w+)" reports a protective field violation$`, w.fieldViolation)
+	sc.Step(`^robot "(\w+)" is "([A-Z_]+)"$`, w.robotIs)
 	sc.Step(`^the leg of "(\w+)" is cancelled$`, w.cancel)
 	sc.Step(`^cancelling the leg of "(\w+)" is refused with "([a-z-]+)"$`, w.cancelRefused)
 	sc.Step(`^(\d+) "(\w+)" events? (?:was|were) published for "(\w+)"$`, w.published)
@@ -265,6 +304,6 @@ func initializeScenario(sc *godog.ScenarioContext) {
 	sc.Step(`^robot "(\w+)" drives its order up to the pickup$`, func(s string) error { return w.bots[s].drive("pick") })
 	sc.Step(`^robot "(\w+)" charges to (\d+)%$`, w.charge)
 	sc.Step(`^robot "(\w+)" rejects its order with "([A-Z_]+)"$`, w.reject)
-	sc.Step(`^(\d+) seconds pass$`, w.pass)
+	sc.Step(`^(\d+) seconds? pass(?:es)?$`, w.pass)
 	carrySteps(sc, w) // carry (Task 10 review)
 }

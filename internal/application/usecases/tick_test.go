@@ -92,6 +92,34 @@ func TestAHeldRobotFailsItsLegBlockedAfterTheTimeout(t *testing.T) {
 	}
 }
 
+// ADR 0007 decision 8: a protective field violation holds the robot like any CRITICAL error, so the
+// ROBOT_BLOCKED timeout fails its leg naming the safety type, and the HELD state change carries it.
+func TestAFieldViolationHoldsTheRobotAndFailsItsLegBlockedAfterTheTimeout(t *testing.T) {
+	h := newHarness(t, floor(t), nil)
+	h.online("R1", "P1", 90)
+	v := h.leg("C1", "ST1", "ASRS1-IN1")
+	h.ack("R1")
+	h.report("R1", func(r *robot.Report) {
+		r.Errors = []robot.Error{{Type: robot.ErrTypeSafetyFieldViolation, Level: robot.LevelCritical}}
+	})
+	held := ofType[robot.RobotStateChanged](h.events.All())
+	if len(held) == 0 || held[len(held)-1].State != robot.Held || !reflect.DeepEqual(held[len(held)-1].ErrorTypes, []string{robot.ErrTypeSafetyFieldViolation}) {
+		t.Fatalf("RobotStateChanged = %+v", held)
+	}
+	h.tick(60 * time.Second)
+	if len(ofType[mission.LegFailed](h.events.All())) != 0 {
+		t.Fatal("failed at exactly the timeout")
+	}
+	h.tick(time.Second)
+	lf := ofType[mission.LegFailed](h.events.All())
+	if len(lf) != 1 || lf[0].Reason != mission.ReasonRobotBlocked || lf[0].RobotError != robot.ErrTypeSafetyFieldViolation || lf[0].LegID != v.LegID {
+		t.Fatalf("LegFailed = %+v", lf)
+	}
+	if ia := h.instants("R1"); len(ia) != 1 || ia[0].Type != vda.CancelOrder {
+		t.Fatalf("instant = %+v", ia)
+	}
+}
+
 func TestAnUnacknowledgedOrderIsResentThenFailedRejected(t *testing.T) {
 	h := newHarness(t, floor(t), nil)
 	h.online("R1", "P1", 90)

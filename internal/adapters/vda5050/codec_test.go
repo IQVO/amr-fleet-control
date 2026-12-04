@@ -163,6 +163,46 @@ func TestDecodeConnectionAndFactsheet(t *testing.T) {
 	}
 }
 
+// ADR 0007 decision 8: the safety state is a fact. A protective field violation and an emergency
+// stop become CRITICAL robot errors of their own type, ahead of the robot's errors[], so that
+// Report.Blocking names the safety state when both are present.
+func TestDecodeStateMapsTheSafetyStateToCriticalErrors(t *testing.T) {
+	var (
+		fieldViolation = robot.Error{Type: "SAFETY_FIELD_VIOLATION", Level: "CRITICAL"}
+		emergencyStop  = robot.Error{Type: "EMERGENCY_STOP", Level: "CRITICAL"}
+		own            = `{"errorType":"ROBOT_BLOCKED","errorLevel":"CRITICAL"}`
+		none           = `,"safetyState":{"activeEmergencyStop":"NONE","fieldViolation":false}`
+	)
+	cases := []struct {
+		name, safety, errors string
+		want                 []robot.Error
+	}{
+		{"a field violation", `,"safetyState":{"activeEmergencyStop":"NONE","fieldViolation":true}`, ``, []robot.Error{fieldViolation}},
+		{"no field violation", none, ``, nil},
+		{"no safety state at all", ``, ``, nil},
+		{"an emergency stop", `,"safetyState":{"activeEmergencyStop":"RED_B_BUTTON","fieldViolation":false}`, ``, []robot.Error{emergencyStop}},
+		{"both, ahead of the robot's own errors", `,"safetyState":{"activeEmergencyStop":"RED_B_BUTTON","fieldViolation":true}`, own,
+			[]robot.Error{fieldViolation, emergencyStop, {Type: "ROBOT_BLOCKED", Level: "CRITICAL"}}},
+		{"the robot's own errors alone", none, own, []robot.Error{{Type: "ROBOT_BLOCKED", Level: "CRITICAL"}}},
+	}
+	for _, c := range cases {
+		st, err := vda5050.DecodeState(stateWithSafety(c.safety, c.errors))
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if !reflect.DeepEqual(st.Report.Errors, c.want) {
+			t.Errorf("%s: errors = %+v, want %+v", c.name, st.Report.Errors, c.want)
+		}
+	}
+}
+
+// stateWithSafety is a minimal state of R1 carrying the given safetyState fragment (a complete
+// `,"safetyState":{...}` member, or "" when absent) and errors array.
+func stateWithSafety(safety, errors string) []byte {
+	return []byte(`{"headerId":0,"timestamp":"2026-11-20T09:00:00.000Z","version":"3.0.0","manufacturer":"EMU","serialNumber":"R1",
+		"powerSupply":{"stateOfCharge":90,"charging":false},"errors":[` + errors + `]` + safety + `}`)
+}
+
 // carry (Task 13 review): battery_percent is published with minimum 0 and maximum 100 (asyncapi RobotStateChanged,
 // openapi Robot), so a robot reporting a stateOfCharge outside 0-100 must not produce an event the contract (and
 // plan 04's consumer) refuses: the codec clamps it at the ACL; values inside the range pass unchanged.

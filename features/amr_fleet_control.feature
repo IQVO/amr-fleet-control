@@ -93,6 +93,18 @@ Feature: amr-fleet-control assigns legs to robots and keeps them out of each oth
     And 61 seconds pass
     Then the leg of "C1" failed with "ROBOT_OFFLINE"
 
+  Scenario: a robot in a protective field is HELD and fails its leg ROBOT_BLOCKED after the timeout
+    Given the example floor
+    And robot "R1" is online at "P1" with 90% battery
+    When container "C1" is requested from "ST1" to "ASRS1-IN1"
+    And robot "R1" acknowledges its order
+    And robot "R1" reports a protective field violation
+    Then robot "R1" is "HELD"
+    When 60 seconds pass
+    Then the leg of "C1" is "ASSIGNED"
+    When 1 second passes
+    Then the leg of "C1" failed with "ROBOT_BLOCKED" because of "SAFETY_FIELD_VIOLATION"
+
   # carry (Task 10 review): the acceptance rows the scenarios above leave unpinned.
   Scenario: a second leg for a container that already has an open leg is refused at once
     Given the example floor
