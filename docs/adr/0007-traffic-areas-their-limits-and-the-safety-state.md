@@ -2,7 +2,8 @@
 
 Status: Accepted (2026-12-03). This ADR lands with the map model (decisions 1, 3 and 4: the areas, their
 limits and the file decoder); the safety state (decision 8) and the fleet view's areas landed with the change
-that listed them. The admission rule (decisions 5 to 7) lands with the change after it; the area closures are
+that listed them. The admission rule (decisions 5 to 7) landed with the change after that: `FleetMap.Reserve`
+enforces it, and the advisory window, route planning and target selection consult it. The area closures are
 ADR 0008.
 
 ## Decisions
@@ -38,8 +39,8 @@ ADR 0008.
    blocker `area:<areaId>`; (2) else the element is in an area with `MaxRobots > 0`: allowed only if the robot
    holds an element of that area or fewer than `MaxRobots` robots do, otherwise refused with `ErrAreaFull` and
    blocker the first robot inside; (3) else allowed. `FleetMap.Reserve` wraps both errors with the area id;
-   `State()` and its JSON keys do not change. The rule is built by the next change of this context; the
-   closure entity is ADR 0008.
+   `State()` and its JSON keys do not change. `FleetMap.Reserve` enforces the rule, and the advisory window,
+   route planning and target selection consult the same answer; the closure entity is ADR 0008.
 6. **Draining is "inside".** A robot that is inside an area (it holds an element of the area or reports
    standing on a node of it) may keep moving inside a closing area until it is outside. No permit is
    stored: the predicate is recomputed from the reservations and the robot's reported node on every reserve.
@@ -68,6 +69,16 @@ ADR 0008.
   assigned and the robot waits at the area's boundary for `area:<areaId>` until the area reopens; otherwise it
   stays `QUEUED`. The refusal of such a leg at request time belongs to the closures.
 - Assignment chooses the robot with the shortest route to the pickup and then plans the whole leg. When that
-  robot cannot plan from the pickup to the drop because the route crosses an area it may not enter, the leg stays
-  `QUEUED` until the next tick, even if another robot could have taken it; it is assigned as soon as the area has
-  room or that robot moves.
+  robot cannot plan from the pickup to the drop because the route crosses an area it may not enter, the next
+  nearest robot that can plan it takes the leg; the leg stays `QUEUED` only when no robot can plan it. A leg whose
+  pickup is the first node of a full area is assigned with an empty base: the robot waits outside until the area
+  has room.
+- Where a robot stands is a fact, not a request: a robot reported on a node of a full or a closing area holds that
+  node (`FleetMap.Occupy`) although the rule would not have let it reserve it. The area then holds more robots
+  than its limit until one leaves, and nobody else is sent onto that node.
+- A robot listed as an insider of a closing area is admitted even when the area is also full: the closing step of
+  the rule answers first.
+- A robot refused at a full area waits for the first robot inside by key. The wait graph over-approximates: if that
+  robot itself waits for a node the outsider holds while another robot inside is free to leave, the cycle is
+  reported as a deadlock, and after `DEADLOCK_TIMEOUT` the youngest mission can be failed. No cycle passes through
+  `area:<areaId>`, which is not a robot.

@@ -32,6 +32,8 @@ covered.
 | Package | File:line | Mutator | Why |
 |---|---|---|---|
 | mission | mission.go:190:26 (`fits`, leg case) | CONDITIONALS_BOUNDARY (`dr > pick` to `dr >= pick`) | Equivalent. The two differ only at `dr == pick`. `actions` records one index per action and a step carries one `Action`, so the pick and the drop never share an index; `pick >= 0` is checked first, and an absent drop is `-1`, below every `pick >= 0`. No route makes `dr == pick`, so both forms accept and refuse the same routes. The comparison stays: it is the "drop after the pick" rule. |
+| fleetmap | admission.go `refusal` (`!in` of `!in \|\| f.HoldsAny(...)`) | CONDITIONALS_NEGATION | Equivalent. An element in no area yields the zero Area, which has no robot limit and no closing entry, so the rule allows it either way; the operand is kept because the rule reads in the contract's order. gremlins v0.6 does not generate it (a plain boolean). |
+| usecases | area_planning.go `holders` (the edge function) | (by hand) | Equivalent. An element of an area has both ends in it and the window asks the node first, so the edge answer is never the deciding one. |
 
 ## Timed out (counted by neither efficacy nor coverage)
 
@@ -70,6 +72,11 @@ condition locally, run the package, restore). The admission rule has four of the
 insiders, the unknown-area guard of `SetClosing`, and the "in no area or already inside" guard of `refusal`) and
 `dispatch.avoidSet` one (its nil `avoidFor`); each was mutated by hand for its change and every mutation failed a
 test.
+
+gremlins is not run on `internal/application/usecases`. The area wiring there is proven by hand mutants, each of which fails
+a named test: `reroute` ignoring `avoidFor`; `serve` ranking, planning or giving up without the robot's avoid set or on the
+first robot that cannot plan; `chargeAll` and `parkAll` choosing a target or planning a route without the avoid set; `hold`
+reserving by asking again instead of `Occupy`.
 
 ## Boundary tests with exact floats
 

@@ -31,8 +31,9 @@
   inside it; else an element of an area with a robot limit is allowed only to a robot inside it, or while fewer than
   the limit are; else it is allowed. The advisory window, route planning and target selection consult the same answer.
 - **Closing area** — an area no robot may enter (`FleetMap.SetClosing`, `SetOpen`, `Closing`): only a robot inside it may
-  still reserve an element of it, until it is out. Runtime state the closure rows own, told to the fleet map at the
-  start of every unit of work and never persisted with the reservations. Not a safety function.
+  still reserve an element of it, until it is out. Runtime state, never persisted with the reservations: the closure
+  rows (a later change) will tell it to the fleet map at the start of every unit of work; today only tests do. Not a
+  safety function.
 - **Factsheet** — a robot's published capabilities (subset: series name, max speed, max load mass).
 
 ## Aggregates
