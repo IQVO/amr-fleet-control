@@ -77,11 +77,17 @@ type Missions interface {
 	Open(ctx context.Context) ([]*mission.Mission, error)
 }
 
-// Closures persists the area closures of a fleet (closure.State), at most one row per area. List answers
-// the rows there are, ordered by area id; an area without a row has no closure. Save upserts the row of
-// the state's area.
-type Closures interface {
+// ClosureReader reads the area closures of a fleet (closure.State), at most one row per area. List answers
+// the rows there are, ordered by area id; an area without a row has no closure. A reader (cmd/mcp, cmd/a2a)
+// holds only this: its type has no Save.
+type ClosureReader interface {
 	List(ctx context.Context, fleetID string) ([]closure.State, error)
+}
+
+// Closures persists the area closures of a fleet: the reads of ClosureReader and Save, which upserts the row
+// of the state's area.
+type Closures interface {
+	ClosureReader
 	Save(ctx context.Context, s closure.State) error
 }
 

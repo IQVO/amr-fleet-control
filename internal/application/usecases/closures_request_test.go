@@ -148,7 +148,7 @@ func TestRequestClosureOfAReopenedClosuresIdIsRefusedAndLeavesTheAreaOpen(t *tes
 
 func TestRequestClosureAnswersReadOnlyOnAReadOnlyService(t *testing.T) {
 	h := newZoneH(t, nil)
-	ro, err := NewReader(h.svc.m, DefaultConfig(), h.svc.d.Robots, h.svc.d.Missions, h.fleets, h.clock)
+	ro, err := NewReader(h.svc.m, DefaultConfig(), h.svc.d.Robots, h.svc.d.Missions, h.fleets, h.rows, h.clock)
 	if err != nil {
 		t.Fatal(err)
 	}

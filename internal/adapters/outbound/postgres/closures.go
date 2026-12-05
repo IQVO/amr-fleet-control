@@ -17,6 +17,12 @@ type Closures struct{ pool *pgxpool.Pool }
 
 func NewClosures(pool *pgxpool.Pool) *Closures { return &Closures{pool: pool} }
 
+// ClosureReader is ports.ClosureReader: List only, the same query as Closures.List. The agent binaries hold
+// this type, which has no Save.
+type ClosureReader struct{ pool *pgxpool.Pool }
+
+func NewClosureReader(pool *pgxpool.Pool) *ClosureReader { return &ClosureReader{pool: pool} }
+
 const selectClosures = `SELECT area_id, closure_id, status, reason, map_version, handoff_point_ids,
 	requested_at, cleared_at, reopened_at, stalled_at, clearing_since
 	FROM area_closures WHERE fleet_id = $1 ORDER BY area_id`
@@ -24,8 +30,17 @@ const selectClosures = `SELECT area_id, closure_id, status, reason, map_version,
 // List answers the fleet's rows ordered by area id. stalled is derived: stalled_at is set and the status is
 // CLEARING.
 func (r *Closures) List(ctx context.Context, fleetID string) ([]closure.State, error) {
+	return listClosures(ctx, r.pool, fleetID)
+}
+
+// List answers the fleet's rows ordered by area id, as Closures.List does.
+func (r *ClosureReader) List(ctx context.Context, fleetID string) ([]closure.State, error) {
+	return listClosures(ctx, r.pool, fleetID)
+}
+
+func listClosures(ctx context.Context, pool *pgxpool.Pool, fleetID string) ([]closure.State, error) {
 	var out []closure.State
-	err := query(ctx, r.pool, selectClosures, func(rows pgx.Rows) error {
+	err := query(ctx, pool, selectClosures, func(rows pgx.Rows) error {
 		s := closure.State{FleetID: fleetID}
 		var status string
 		var handoffs []byte

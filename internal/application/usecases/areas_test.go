@@ -119,7 +119,7 @@ func TestTheReaderListsTheAreasTheServiceLists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ro, err := usecases.NewReader(h.m, usecases.DefaultConfig(), h.robots, h.missions, h.fleets, h.clock)
+	ro, err := usecases.NewReader(h.m, usecases.DefaultConfig(), h.robots, h.missions, h.fleets, h.closures, h.clock)
 	if err != nil {
 		t.Fatal(err)
 	}

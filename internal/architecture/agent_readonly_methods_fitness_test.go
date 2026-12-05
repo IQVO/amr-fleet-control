@@ -117,7 +117,7 @@ func TestAgentReadOnlySensorRefusesWriteMethodsAndRawDrivers(t *testing.T) {
 	// The read wiring, package-qualified slice/time helpers and non-write methods stay allowed.
 	good := "package x\nimport (\n\"slices\"\n\"time\"\n)\n" + pg +
 		"func f() { pool, _ := postgres.NewReadOnlyPool(ctx, dsn); defer pool.Close(); _ = pool.Ping(ctx)\n" +
-		"r, _ := usecases.NewReader(m, usecases.DefaultConfig(), postgres.NewRobots(pool), postgres.NewMissions(pool), postgres.NewReservations(pool), clock)\n" +
+		"r, _ := usecases.NewReader(m, usecases.DefaultConfig(), postgres.NewRobots(pool), postgres.NewMissions(pool), postgres.NewReservations(pool), postgres.NewClosureReader(pool), clock)\n" +
 		"_, _ = r.Fleet(ctx, id); _, _ = r.OpenLegs(ctx, id); s := slices.Insert(xs, 0, 1); _ = slices.Delete(s, 0, 1); _ = time.Tick }\n"
 	if got, err := agentSourceViolations(mcpSurface, "fixture.go", good); err != nil || len(got) != 0 {
 		t.Errorf("false positive on the read wiring: %v (err=%v)", got, err)

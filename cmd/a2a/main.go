@@ -146,7 +146,7 @@ func buildReads(ctx context.Context, cfg bootConfig) (readSide, error) {
 		return readSide{}, fmt.Errorf("postgres: %w", err)
 	}
 	reads, err := usecases.NewReader(m, usecases.DefaultConfig(), postgres.NewRobots(pool), postgres.NewMissions(pool),
-		postgres.NewReservations(pool), system.Clock{})
+		postgres.NewReservations(pool), postgres.NewClosureReader(pool), system.Clock{})
 	if err != nil {
 		pool.Close()
 		return readSide{}, err

@@ -57,7 +57,7 @@ var agentAllowedSelectors = map[string][]string{
 	"usecases": {"NewReader", "DefaultConfig", "Config", "FleetView", "LegView", "RobotView",
 		"ErrFleetNotFound", "ErrLegNotFound", "ErrRobotNotFound"},
 	// carry (P4-R17 parity): the read pool is NewReadOnlyPool (every transaction READ ONLY); NewPool is cmd/api's.
-	"postgres": {"MigrationsURL", "RunMigrations", "NewReadOnlyPool", "NewRobots", "NewMissions", "NewReservations"},
+	"postgres": {"MigrationsURL", "RunMigrations", "NewReadOnlyPool", "NewRobots", "NewMissions", "NewReservations", "NewClosureReader"},
 }
 
 // agentForbiddenImports are import-path fragments no agent source may use, and why.

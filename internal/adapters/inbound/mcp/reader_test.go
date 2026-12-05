@@ -43,7 +43,7 @@ func realReader(t *testing.T) inboundmcp.Reads {
 		Reservations: fleetmap.State{Nodes: map[string]string{"P1": "EMU/R1"}}}); err != nil {
 		t.Fatal(err)
 	}
-	reads, err := usecases.NewReader(m, usecases.DefaultConfig(), memory.NewRobots(store), memory.NewMissions(store), fleets, memory.NewClock(t0))
+	reads, err := usecases.NewReader(m, usecases.DefaultConfig(), memory.NewRobots(store), memory.NewMissions(store), fleets, memory.NewClosures(store), memory.NewClock(t0))
 	if err != nil {
 		t.Fatal(err)
 	}

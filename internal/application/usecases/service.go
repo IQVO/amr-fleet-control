@@ -88,12 +88,14 @@ type Deps struct {
 	Robots       ports.Robots
 	Missions     ports.Missions
 	Closures     ports.Closures
-	Sink         ports.EventSink
-	Downlink     ports.Downlink
-	Clock        ports.Clock
-	IDs          ports.IDs
-	Metrics      ports.Metrics
-	Log          *slog.Logger
+	// ClosureReader is the closure rows' read for the read model; NewService fills it from Closures.
+	ClosureReader ports.ClosureReader
+	Sink          ports.EventSink
+	Downlink      ports.Downlink
+	Clock         ports.Clock
+	IDs           ports.IDs
+	Metrics       ports.Metrics
+	Log           *slog.Logger
 }
 
 // Service runs one fleet on one map version (decision D14).
@@ -117,12 +119,21 @@ func NewService(m *fleetmap.Map, cfg Config, d Deps) (*Service, error) {
 	if d.Closures == nil {
 		return nil, fmt.Errorf("%w: Closures is required", ErrInvalidConfig)
 	}
-	if d.Reservations == nil {
-		d.Reservations = d.Fleets
-	}
+	d.fillReads()
 	// ruling P3-R10 (amended; carry (Task 11 review)): units serialize at the outermost unit of work.
 	d.UoW = serialized(d.UoW)
 	return &Service{m: m, cfg: cfg, d: d}, nil
+}
+
+// fillReads gives the read model the writer's own ports where the caller named no reader: the fleet row's Get
+// from Fleets and the closure rows' List from Closures.
+func (d *Deps) fillReads() {
+	if d.Reservations == nil {
+		d.Reservations = d.Fleets
+	}
+	if d.ClosureReader == nil {
+		d.ClosureReader = d.Closures
+	}
 }
 
 // UnitOfWork is the service's serialized unit of work (ruling P3-R10): wire this SAME value into

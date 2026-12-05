@@ -170,3 +170,28 @@ func TestClosuresTheDatabaseRefusesAClosureIdOfAnotherArea(t *testing.T) {
 		t.Fatalf("saving an area's own closure again = %v", err)
 	}
 }
+
+func TestTheClosureReaderListsLikeClosuresAndItsTypeHasNoSave(t *testing.T) {
+	ctx := context.Background()
+	rw, ro := readOnlyPools(t)
+	writer := postgres.NewClosures(rw)
+	for _, s := range []closure.State{closureRow("AMR1", "B", "cl-b", closure.StatusClosed), closureRow("AMR1", "A", "cl-a", closure.StatusClearing),
+		closureRow("AMR2", "A", "cl-z", closure.StatusClearing)} {
+		if err := writer.Save(ctx, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reader := postgres.NewClosureReader(ro)
+	got, err := reader.List(ctx, "AMR1")
+	want, _ := writer.List(ctx, "AMR1")
+	if err != nil || len(got) != 2 || !reflect.DeepEqual(got, want) || got[0].AreaID != "A" || got[1].AreaID != "B" {
+		t.Fatalf("reader list = %+v %v, want %+v", got, err, want)
+	}
+	if none, err := reader.List(ctx, "AMR3"); err != nil || len(none) != 0 {
+		t.Fatalf("a fleet without rows = %+v %v", none, err)
+	}
+	typ := reflect.TypeOf(reader)
+	if typ.NumMethod() != 1 || typ.Method(0).Name != "List" {
+		t.Fatalf("the reader's method set has %d methods, want List only", typ.NumMethod())
+	}
+}
