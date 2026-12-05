@@ -38,6 +38,10 @@ The type catalogue other contexts read (`apis/asyncapi.yaml` is the contract; th
 | `com.warehouse.wes.amr-fleet-control.robot.RobotStateChanged` | `<manufacturer>/<serialNumber>` | none yet (material-flow-control, plan 04, skips it; designed for its capacity view) |
 | `com.warehouse.wes.amr-fleet-control.fleet.FleetCapacityChanged` | fleet id | material-flow-control (capacity loop) |
 | `com.warehouse.wes.amr-fleet-control.fleetmap.DeadlockDetected` | fleet id | exception-management |
+| `com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClosed` | area id | none yet (material-flow-control area restrictions) |
+| `com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClosureReverted` | area id | none yet (material-flow-control area restrictions) |
+| `com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaReopened` | area id | none yet (material-flow-control area restrictions) |
+| `com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClearanceStalled` | area id | none yet (exception-management opens a case) |
 
 ## Consequences
 
