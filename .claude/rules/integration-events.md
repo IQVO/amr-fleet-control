@@ -73,6 +73,10 @@ event envelope" under docs/adr/ (ADR 0003).
 | `com.warehouse.wes.amr-fleet-control.robot.RobotStateChanged` | events + analytics | `<manufacturer>/<serialNumber>` | `urn:warehouse:amr-fleet-control:events:RobotStateChanged:v1` |
 | `com.warehouse.wes.amr-fleet-control.fleet.FleetCapacityChanged` | events + analytics | fleet id | `urn:warehouse:amr-fleet-control:events:FleetCapacityChanged:v1` |
 | `com.warehouse.wes.amr-fleet-control.fleetmap.DeadlockDetected` | events + analytics | fleet id | `urn:warehouse:amr-fleet-control:events:DeadlockDetected:v1` |
+| `com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClosed` | events + analytics | area id | `urn:warehouse:amr-fleet-control:events:TrafficAreaClosed:v1` |
+| `com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClosureReverted` | events + analytics | area id | `urn:warehouse:amr-fleet-control:events:TrafficAreaClosureReverted:v1` |
+| `com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaReopened` | events + analytics | area id | `urn:warehouse:amr-fleet-control:events:TrafficAreaReopened:v1` |
+| `com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClearanceStalled` | events + analytics | area id | `urn:warehouse:amr-fleet-control:events:TrafficAreaClearanceStalled:v1` |
 
 ### Consumed types
 

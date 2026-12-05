@@ -1,7 +1,8 @@
 # 8. Area closures
 
-Status: Accepted (2026-12-05). The closure aggregate and its storage land with this ADR. The REST routes, the four
-facts on the wire and the use cases that drive the aggregate are the next changes of this context. The admission
+Status: Accepted (2026-12-05). The closure aggregate and its storage land with this ADR; the four facts are on the
+wire (ADR 0003, amendment of 2026-12-03). The REST routes and the use cases that drive the aggregate are the next
+changes of this context. The admission
 rule that keeps robots out of a closing area is ADR 0007 decision 5.
 
 ## Decisions
@@ -34,8 +35,8 @@ rule that keeps robots out of a closing area is ADR 0007 decision 5.
 
 ## Known limits
 
-- The REST routes, the four facts on the wire and the use cases that drive the aggregate are the next changes of
-  this context. Until then nothing closes an area and nothing raises the closure's events.
+- The REST routes and the use cases that drive the aggregate are the next changes of this context. The four facts
+  are encoded and published as contract, but until then nothing closes an area and nothing raises them.
 - `AREA_CLEARANCE_TIMEOUT_SECONDS` of decision 6 is read by no code yet; the setting and its default arrive with
   the change that drives the stall.
 - A closure whose area id or map version no longer exists at boot is handled by the use cases of the next change;
