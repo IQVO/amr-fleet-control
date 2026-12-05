@@ -54,8 +54,8 @@ func TestRequestMovesOpenToClearingAndSetsEveryField(t *testing.T) {
 		t.Fatalf("request = %v %v", evs, err)
 	}
 	want := closure.State{FleetID: "AMR1", AreaID: "HALL", ClosureID: "cl-1", Status: closure.StatusClearing, Reason: "maintenance",
-		MapVersion: "v1", HandoffPointIDs: []string{"CLR1", "PK1"}, RequestedAt: t0}
-	if !reflect.DeepEqual(c.State(), want) || c.RequestedAt().Location() != time.UTC {
+		MapVersion: "v1", HandoffPointIDs: []string{"CLR1", "PK1"}, RequestedAt: t0, ClearingSince: t0}
+	if !reflect.DeepEqual(c.State(), want) || c.ClearingSince().Location() != time.UTC || c.RequestedAt().Location() != time.UTC {
 		t.Fatalf("state = %+v", c.State())
 	}
 	if c.FleetID() != "AMR1" || c.AreaID() != "HALL" || c.ClosureID() != "cl-1" || c.Status() != closure.StatusClearing ||
@@ -345,7 +345,7 @@ func TestRequestAfterAReopeningStartsAFreshClearing(t *testing.T) {
 		t.Fatalf("request = %v %v", evs, err)
 	}
 	want := closure.State{FleetID: "AMR1", AreaID: "HALL", ClosureID: "cl-2", Status: closure.StatusClearing, Reason: "second",
-		MapVersion: "v2", HandoffPointIDs: []string{"Y", "Z"}, RequestedAt: t3}
+		MapVersion: "v2", HandoffPointIDs: []string{"Y", "Z"}, RequestedAt: t3, ClearingSince: t3}
 	if !reflect.DeepEqual(c.State(), want) {
 		t.Fatalf("state = %+v", c.State())
 	}
@@ -420,19 +420,98 @@ func TestStateIsADeepCopyAndRehydrateCopiesToo(t *testing.T) {
 func TestRehydrateRoundTripsAndStoresUTC(t *testing.T) {
 	local := time.FixedZone("BRT", -3*3600)
 	s := closure.State{FleetID: "AMR1", AreaID: "HALL", ClosureID: "cl-1", Status: closure.StatusClosed, Reason: "x", MapVersion: "v1",
-		HandoffPointIDs: []string{"A"}, RequestedAt: t0.In(local), ClearedAt: t1.In(local), ReopenedAt: t2.In(local), StalledAt: t2.In(local), Stalled: true}
+		HandoffPointIDs: []string{"A"}, RequestedAt: t0.In(local), ClearedAt: t1.In(local), ReopenedAt: t2.In(local), StalledAt: t2.In(local), ClearingSince: t1.In(local), Stalled: true}
 	c := closure.Rehydrate(s)
 	got := c.State()
-	for name, ts := range map[string]time.Time{"requested": got.RequestedAt, "cleared": got.ClearedAt, "reopened": got.ReopenedAt, "stalled": got.StalledAt} {
+	for name, ts := range map[string]time.Time{"requested": got.RequestedAt, "cleared": got.ClearedAt, "reopened": got.ReopenedAt, "stalled": got.StalledAt, "clearing since": got.ClearingSince} {
 		if ts.Location() != time.UTC {
 			t.Errorf("%s time not UTC: %v", name, ts.Location())
 		}
 	}
-	s.RequestedAt, s.ClearedAt, s.ReopenedAt, s.StalledAt = t0, t1, t2, t2
+	s.RequestedAt, s.ClearedAt, s.ReopenedAt, s.StalledAt, s.ClearingSince = t0, t1, t2, t2, t1
 	if !reflect.DeepEqual(got, s) {
 		t.Fatalf("state = %+v, want %+v", got, s)
 	}
-	if !c.RequestedAt().Equal(t0) || !c.ClearedAt().Equal(t1) || !c.ReopenedAt().Equal(t2) || !c.StalledAt().Equal(t2) || !c.Stalled() {
+	if !c.RequestedAt().Equal(t0) || !c.ClearedAt().Equal(t1) || !c.ReopenedAt().Equal(t2) || !c.StalledAt().Equal(t2) || !c.ClearingSince().Equal(t1) || !c.Stalled() {
 		t.Fatal("an accessor disagrees with the state")
+	}
+}
+
+func TestClearingSinceIsTheRequestAndThenTheLastRevert(t *testing.T) {
+	c := clearing(t)
+	if !c.ClearingSince().Equal(t0) {
+		t.Fatalf("after a request ClearingSince = %v, want %v", c.ClearingSince(), t0)
+	}
+	_, _ = c.Stall(t1, []robot.ID{r("R1")})
+	if !c.ClearingSince().Equal(t0) {
+		t.Fatalf("a stall moved ClearingSince to %v", c.ClearingSince())
+	}
+	_, _ = c.Cleared(t1)
+	if !c.ClearingSince().Equal(t0) {
+		t.Fatalf("closing moved ClearingSince to %v", c.ClearingSince())
+	}
+	local := time.FixedZone("BRT", -3*3600)
+	if _, err := c.Revert(t2.In(local), []robot.ID{r("R1")}); err != nil {
+		t.Fatal(err)
+	}
+	if !c.ClearingSince().Equal(t2) || c.ClearingSince().Location() != time.UTC || !c.RequestedAt().Equal(t0) {
+		t.Fatalf("a revert starts a new clearing period: since %v, requested %v", c.ClearingSince(), c.RequestedAt())
+	}
+	t3 := t2.Add(time.Minute)
+	_, _ = c.Cleared(t3)
+	if !c.ClearingSince().Equal(t2) {
+		t.Fatalf("closing again moved ClearingSince to %v", c.ClearingSince())
+	}
+	_, _ = c.Reopen(t3.Add(time.Minute))
+	if !c.ClearingSince().Equal(t2) {
+		t.Fatalf("a reopening moved ClearingSince to %v: it stays as history", c.ClearingSince())
+	}
+	t4 := t3.Add(time.Hour)
+	if _, err := c.Request("cl-2", "again", "v1", nil, t4); err != nil || !c.ClearingSince().Equal(t4) {
+		t.Fatalf("a new request: since %v err %v", c.ClearingSince(), err)
+	}
+}
+
+func TestARefusedRevertDoesNotMoveClearingSince(t *testing.T) {
+	c := clearing(t)
+	if _, err := c.Revert(t2, nil); err == nil || !c.ClearingSince().Equal(t0) {
+		t.Fatalf("a revert on a CLEARING area: %v since %v", err, c.ClearingSince())
+	}
+}
+
+// A delayed repeat of an old request must never close a reopened area again.
+func TestRequestWithTheIdOfAReopenedClosureIsRefused(t *testing.T) {
+	c := clearing(t)
+	_, _ = c.Reopen(t1)
+	before := c.State()
+	evs, err := c.Request("cl-1", "maintenance", "v1", []string{"CLR1"}, t2)
+	if !errors.Is(err, closure.ErrInvalidClosure) || evs != nil || !strings.Contains(err.Error(), "used and reopened") {
+		t.Fatalf("request = %v %v", evs, err)
+	}
+	if !reflect.DeepEqual(c.State(), before) {
+		t.Fatalf("a refused request changed the closure: %+v", c.State())
+	}
+	if _, err := c.Request("cl-2", "maintenance", "v1", nil, t2); err != nil || c.Status() != closure.StatusClearing {
+		t.Fatalf("another id on the reopened area: %v, status %s", err, c.Status())
+	}
+}
+
+// The refusal belongs to an OPEN area only: a closing area answers its own no-op even when the row carries a
+// reopening time.
+func TestTheReopenedIdRefusalDoesNotApplyToAClosingArea(t *testing.T) {
+	for _, st := range []closure.Status{closure.StatusClearing, closure.StatusClosed} {
+		c := closure.Rehydrate(closure.State{FleetID: "AMR1", AreaID: "HALL", ClosureID: "cl-1", Status: st, Reason: "x",
+			MapVersion: "v1", RequestedAt: t0, ReopenedAt: t1})
+		if evs, err := c.Request("cl-1", "x", "v1", nil, t2); err != nil || evs != nil {
+			t.Fatalf("%s: request = %v %v", st, evs, err)
+		}
+	}
+}
+
+// An OPEN area that was never reopened with the same id (no closure yet, or a row without a reopening) takes it.
+func TestRequestAcceptsTheSameIdOnAnOpenAreaThatWasNeverReopened(t *testing.T) {
+	c := closure.Rehydrate(closure.State{FleetID: "AMR1", AreaID: "HALL", ClosureID: "cl-1", Status: closure.StatusOpen})
+	if _, err := c.Request("cl-1", "x", "v1", nil, t2); err != nil || c.Status() != closure.StatusClearing {
+		t.Fatalf("request = %v, status %s", err, c.Status())
 	}
 }

@@ -37,6 +37,7 @@ func (r *Closures) Save(_ context.Context, s closure.State) error {
 	s = cloneClosure(s)
 	s.RequestedAt, s.ClearedAt = s.RequestedAt.Truncate(time.Microsecond), s.ClearedAt.Truncate(time.Microsecond)
 	s.ReopenedAt, s.StalledAt = s.ReopenedAt.Truncate(time.Microsecond), s.StalledAt.Truncate(time.Microsecond)
+	s.ClearingSince = s.ClearingSince.Truncate(time.Microsecond)
 	s.Stalled = !s.StalledAt.IsZero() && s.Status == closure.StatusClearing
 	r.s.with(func(t *tables) { t.closures[closureKey{s.FleetID, s.AreaID}] = s })
 	return nil

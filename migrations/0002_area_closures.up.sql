@@ -3,6 +3,8 @@
 -- before this migration keeps running on the migrated database.
 -- An area without a row has no closure. status OPEN keeps the last closure's fields (the row is the last
 -- closure of the area, never deleted). The robots inside an area are computed live and never stored.
+-- clearing_since is the start of the current CLEARING period (the request or the last revert); the stall
+-- timeout counts from it.
 -- stalled is not a column: it is true exactly when stalled_at IS NOT NULL and status = 'CLEARING'.
 CREATE TABLE area_closures (
     fleet_id          TEXT        NOT NULL,
@@ -16,6 +18,7 @@ CREATE TABLE area_closures (
     cleared_at        TIMESTAMPTZ,
     reopened_at       TIMESTAMPTZ,
     stalled_at        TIMESTAMPTZ,
+    clearing_since    TIMESTAMPTZ,
     updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (fleet_id, area_id)
 );

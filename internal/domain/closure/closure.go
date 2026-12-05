@@ -44,7 +44,10 @@ type State struct {
 	HandoffPointIDs            []string
 	RequestedAt, ClearedAt     time.Time
 	ReopenedAt, StalledAt      time.Time
-	Stalled                    bool
+	// ClearingSince is the start of the current CLEARING period: the request, or the last revert. A closed or
+	// reopened closure keeps it as history.
+	ClearingSince time.Time
+	Stalled       bool
 }
 
 // AreaClosure is the closure of one area of one fleet.
@@ -64,6 +67,7 @@ func Rehydrate(s State) *AreaClosure {
 	}
 	s.RequestedAt, s.ClearedAt = s.RequestedAt.UTC(), s.ClearedAt.UTC()
 	s.ReopenedAt, s.StalledAt = s.ReopenedAt.UTC(), s.StalledAt.UTC()
+	s.ClearingSince = s.ClearingSince.UTC()
 	return &AreaClosure{s: s}
 }
 
@@ -85,11 +89,13 @@ func (c *AreaClosure) RequestedAt() time.Time    { return c.s.RequestedAt }
 func (c *AreaClosure) ClearedAt() time.Time      { return c.s.ClearedAt }
 func (c *AreaClosure) ReopenedAt() time.Time     { return c.s.ReopenedAt }
 func (c *AreaClosure) StalledAt() time.Time      { return c.s.StalledAt }
+func (c *AreaClosure) ClearingSince() time.Time  { return c.s.ClearingSince }
 func (c *AreaClosure) Stalled() bool             { return c.s.Stalled }
 
 // Request moves OPEN to CLEARING and records the closure. It publishes nothing. While the area is CLEARING or
-// CLOSED, the current closure id is a no-op and another id is ErrAlreadyClosing. The handoff points are copied
-// and sorted.
+// CLOSED, the current closure id is a no-op and another id is ErrAlreadyClosing. On an OPEN area the id of its
+// last, reopened closure is refused: a delayed repeat of an old request must never close the area again. The
+// handoff points are copied and sorted.
 func (c *AreaClosure) Request(closureID, reason, mapVersion string, handoffs []string, at time.Time) ([]any, error) {
 	if err := c.checkRequest(closureID, reason, mapVersion, at); err != nil {
 		return nil, err
@@ -103,9 +109,12 @@ func (c *AreaClosure) Request(closureID, reason, mapVersion string, handoffs []s
 	if c.s.Status != StatusOpen {
 		return nil, fmt.Errorf("%w: status %q", ErrInvalidClosure, c.s.Status)
 	}
+	if closureID == c.s.ClosureID && !c.s.ReopenedAt.IsZero() {
+		return nil, fmt.Errorf("%w: the closure id was used and reopened: %s", ErrInvalidClosure, closureID)
+	}
 	hp := sortedStrings(handoffs)
 	c.s.ClosureID, c.s.Reason, c.s.MapVersion, c.s.HandoffPointIDs = closureID, reason, mapVersion, hp
-	c.s.Status, c.s.RequestedAt = StatusClearing, at.UTC()
+	c.s.Status, c.s.RequestedAt, c.s.ClearingSince = StatusClearing, at.UTC(), at.UTC()
 	c.s.ClearedAt, c.s.ReopenedAt, c.s.StalledAt, c.s.Stalled = time.Time{}, time.Time{}, time.Time{}, false
 	return nil, nil
 }
@@ -156,7 +165,7 @@ func (c *AreaClosure) Revert(at time.Time, inside []robot.ID) ([]any, error) {
 	if at.IsZero() {
 		return nil, errZeroTime
 	}
-	c.s.Status, c.s.Stalled, c.s.StalledAt = StatusClearing, false, time.Time{}
+	c.s.Status, c.s.Stalled, c.s.StalledAt, c.s.ClearingSince = StatusClearing, false, time.Time{}, at.UTC()
 	return []any{TrafficAreaClosureReverted{FleetID: c.s.FleetID, AreaID: c.s.AreaID, ClosureID: c.s.ClosureID,
 		MapVersion: c.s.MapVersion, HandoffPointIDs: slices.Clone(c.s.HandoffPointIDs),
 		RobotsInside: sortedRobots(inside), RevertedAt: at.UTC()}}, nil

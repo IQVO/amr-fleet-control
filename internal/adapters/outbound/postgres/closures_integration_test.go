@@ -16,7 +16,7 @@ import (
 
 func closureRow(fleet, area, id string, status closure.Status) closure.State {
 	return closure.State{FleetID: fleet, AreaID: area, ClosureID: id, Status: status, Reason: "maintenance", MapVersion: "v1",
-		HandoffPointIDs: []string{"CLR1", "PK1"}, RequestedAt: t0}
+		HandoffPointIDs: []string{"CLR1", "PK1"}, RequestedAt: t0, ClearingSince: t0}
 }
 
 func TestClosuresSaveInsertsThenUpdatesTheSameRowAndRoundTripsEveryField(t *testing.T) {
@@ -44,6 +44,7 @@ func TestClosuresSaveInsertsThenUpdatesTheSameRowAndRoundTripsEveryField(t *test
 	}
 	s.Status, s.ReopenedAt = closure.StatusClearing, t0.Add(2*time.Minute)
 	s.ClosureID, s.Reason, s.MapVersion, s.HandoffPointIDs = "cl-2", "again", "v2", []string{}
+	s.ClearingSince = t0.Add(3 * time.Minute)
 	s.Stalled = true
 	if err := repo.Save(ctx, s); err != nil {
 		t.Fatal(err)

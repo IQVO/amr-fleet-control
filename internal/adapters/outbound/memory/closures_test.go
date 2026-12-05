@@ -127,13 +127,15 @@ func TestClosuresSaveKeepsTimesToTheMicrosecond(t *testing.T) {
 	at := time.Date(2026, 12, 5, 8, 0, 0, 123456789, time.UTC)
 	s := closureState("AMR1", "HALL", "cl-1", closure.StatusClearing)
 	s.RequestedAt, s.ClearedAt, s.ReopenedAt, s.StalledAt = at, at.Add(time.Second), at.Add(2*time.Second), at.Add(3*time.Second)
+	s.ClearingSince = at.Add(4 * time.Second)
 	if err := c.Save(ctx, s); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := c.List(ctx, "AMR1")
 	want := []time.Time{at.Truncate(time.Microsecond), at.Add(time.Second).Truncate(time.Microsecond),
-		at.Add(2 * time.Second).Truncate(time.Microsecond), at.Add(3 * time.Second).Truncate(time.Microsecond)}
-	have := []time.Time{got[0].RequestedAt, got[0].ClearedAt, got[0].ReopenedAt, got[0].StalledAt}
+		at.Add(2 * time.Second).Truncate(time.Microsecond), at.Add(3 * time.Second).Truncate(time.Microsecond),
+		at.Add(4 * time.Second).Truncate(time.Microsecond)}
+	have := []time.Time{got[0].RequestedAt, got[0].ClearedAt, got[0].ReopenedAt, got[0].StalledAt, got[0].ClearingSince}
 	for i := range want {
 		if !have[i].Equal(want[i]) {
 			t.Fatalf("time %d = %v, want %v", i, have[i], want[i])

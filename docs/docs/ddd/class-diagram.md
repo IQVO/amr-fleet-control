@@ -167,7 +167,7 @@ classDiagram
     Status
     Reason, MapVersion
     HandoffPointIDs []string
-    RequestedAt, ClearedAt, ReopenedAt, StalledAt
+    RequestedAt, ClearedAt, ReopenedAt, StalledAt, ClearingSince
     Stalled bool
     +Request(closureID, reason, mapVersion, handoffs, at) events, error
     +Cleared(at) events, error

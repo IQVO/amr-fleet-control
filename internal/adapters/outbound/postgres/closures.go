@@ -18,7 +18,7 @@ type Closures struct{ pool *pgxpool.Pool }
 func NewClosures(pool *pgxpool.Pool) *Closures { return &Closures{pool: pool} }
 
 const selectClosures = `SELECT area_id, closure_id, status, reason, map_version, handoff_point_ids,
-	requested_at, cleared_at, reopened_at, stalled_at
+	requested_at, cleared_at, reopened_at, stalled_at, clearing_since
 	FROM area_closures WHERE fleet_id = $1 ORDER BY area_id`
 
 // List answers the fleet's rows ordered by area id. stalled is derived: stalled_at is set and the status is
@@ -29,9 +29,9 @@ func (r *Closures) List(ctx context.Context, fleetID string) ([]closure.State, e
 		s := closure.State{FleetID: fleetID}
 		var status string
 		var handoffs []byte
-		var requested, cleared, reopened, stalled *time.Time
+		var requested, cleared, reopened, stalled, since *time.Time
 		if err := rows.Scan(&s.AreaID, &s.ClosureID, &status, &s.Reason, &s.MapVersion, &handoffs,
-			&requested, &cleared, &reopened, &stalled); err != nil {
+			&requested, &cleared, &reopened, &stalled, &since); err != nil {
 			return err
 		}
 		if err := json.Unmarshal(handoffs, &s.HandoffPointIDs); err != nil {
@@ -39,6 +39,7 @@ func (r *Closures) List(ctx context.Context, fleetID string) ([]closure.State, e
 		}
 		s.Status = closure.Status(status)
 		s.RequestedAt, s.ClearedAt, s.ReopenedAt, s.StalledAt = timeOf(requested), timeOf(cleared), timeOf(reopened), timeOf(stalled)
+		s.ClearingSince = timeOf(since)
 		s.Stalled = stalled != nil && s.Status == closure.StatusClearing
 		out = append(out, s)
 		return nil
@@ -56,12 +57,12 @@ func (r *Closures) Save(ctx context.Context, s closure.State) error {
 		return err
 	}
 	_, err = exec(ctx, r.pool, `INSERT INTO area_closures (fleet_id, area_id, closure_id, status, reason, map_version,
-		handoff_point_ids, requested_at, cleared_at, reopened_at, stalled_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		handoff_point_ids, requested_at, cleared_at, reopened_at, stalled_at, clearing_since)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		ON CONFLICT (fleet_id, area_id) DO UPDATE SET closure_id = $3, status = $4, reason = $5, map_version = $6,
-		handoff_point_ids = $7, requested_at = $8, cleared_at = $9, reopened_at = $10, stalled_at = $11, updated_at = now()`,
+		handoff_point_ids = $7, requested_at = $8, cleared_at = $9, reopened_at = $10, stalled_at = $11, clearing_since = $12, updated_at = now()`,
 		s.FleetID, s.AreaID, s.ClosureID, string(s.Status), s.Reason, s.MapVersion, handoffs,
-		nullTime(s.RequestedAt), nullTime(s.ClearedAt), nullTime(s.ReopenedAt), nullTime(s.StalledAt))
+		nullTime(s.RequestedAt), nullTime(s.ClearedAt), nullTime(s.ReopenedAt), nullTime(s.StalledAt), nullTime(s.ClearingSince))
 	return err
 }
 
