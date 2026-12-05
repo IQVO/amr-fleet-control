@@ -14,11 +14,14 @@ Measured 2026-11-21 (Task 22; gremlins v0.6.0, `workers: 1`, `timeout-coefficien
 | mission | 115 | 1 | 0 | 0 | 99.14% | 100.00% |
 | capacity | 8 | 0 | 0 | 0 | 100.00% | 100.00% |
 | dispatch | 39 | 0 | 0 | 0 | 100.00% | 100.00% |
+| closure | 20 | 0 | 0 | 0 | 100.00% | 100.00% |
 
 fleetmap re-measured 2026-12-03 with the traffic areas (ADR 0007), same tool and settings, on macOS (where the
 `route.go:35` loop times out instead of being killed by `ulimit -v`): 75 / 0 / 0, 1 timed out.
 fleetmap and dispatch re-measured 2026-12-04 with the admission rule (ADR 0007 decision 5), same tool and
 settings, on macOS: fleetmap 85 / 0 / 0, 1 timed out (the same `route.go:35` loop); dispatch 40 / 0 / 0.
+The closure package (the area closure, ADR 0008) was measured 2026-12-05 with the same tool and settings: 20 / 0 / 0.
+The closure package's rules were written as if-chains from the start, so no rewrite is recorded for it.
 
 Aggregate (`make mutation-full`): 265 killed, 1 lived, 0 not covered, 1 timed out, efficacy 99.62%, mutator coverage
 100.00%.

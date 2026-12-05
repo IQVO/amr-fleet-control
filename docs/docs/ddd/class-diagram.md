@@ -2,13 +2,13 @@
 id: class-diagram
 title: Class diagram
 sidebar_label: Class diagram
-description: "The domain types of fleetmap, robot, mission, capacity and dispatch, as built."
+description: "The domain types of fleetmap, robot, mission, closure, capacity and dispatch, as built."
 ---
 
 # Class diagram
 
 The domain packages (`internal/domain/...`) import only the standard library and each other. Fields are the
-persisted state structs (`fleetmap.State`, `robot.Snapshot`, `mission.State`); the aggregates keep them private.
+persisted state structs (`fleetmap.State`, `robot.Snapshot`, `mission.State`, `closure.State`); the aggregates keep them private.
 `Map` also holds its traffic areas (ADR 0007): a `Map` value owns every `Area`, an `Area` is a disjoint set of the
 map's nodes and edges with both ends of each of its edges inside it, and `Edge.MaxSpeed` is the effective speed,
 the lower non-zero of the edge's own limit and its area's, baked at load.
@@ -162,6 +162,25 @@ classDiagram
     MaxRobots *int
     RobotsInside []robot.ID
   }
+  class AreaClosure {
+    FleetID, AreaID, ClosureID
+    Status
+    Reason, MapVersion
+    HandoffPointIDs []string
+    RequestedAt, ClearedAt, ReopenedAt, StalledAt
+    Stalled bool
+    +Request(closureID, reason, mapVersion, handoffs, at) events, error
+    +Cleared(at) events, error
+    +Revert(at, inside) events, error
+    +Reopen(at) events, error
+    +Stall(at, inside) events, error
+  }
+  class AreaClosureEvents {
+    TrafficAreaClosed
+    TrafficAreaClosureReverted
+    TrafficAreaReopened
+    TrafficAreaClearanceStalled
+  }
   class Dispatch {
     +Choose(map, pickup, candidates)$ Candidate
     +Plan(map, start, targets, avoid)$ []Step
@@ -188,6 +207,9 @@ classDiagram
   FleetView "1" *-- "many" AreaView
   FleetView ..> Robot : robot.ID
   AreaView ..> Robot : robot.ID, by key
+  AreaClosure ..> AreaClosureEvents : raises
+  AreaClosure ..> Area : by area id
+  AreaClosureEvents ..> Robot : robot.ID, by key
   Dispatch ..> Map
 ```
 
@@ -195,6 +217,7 @@ classDiagram
 | --- | --- |
 | `fleetmap.NodeKind` | `WAYPOINT`, `PARKING`, `CHARGER`, `PORT`, `STATION` |
 | `fleetmap.AreaKind` | `ROBOT_ONLY`, `SHARED` |
+| `closure.Status` | `OPEN`, `CLEARING`, `CLOSED` |
 | `robot.Connection` | `ONLINE`, `OFFLINE`, `CONNECTION_BROKEN` |
 | `robot.State` | `IDLE`, `EXECUTE`, `SUSPENDED`, `HELD`, `STOPPED` |
 | `robot.ErrType*` (the safety types, derived from `safetyState`) | `SAFETY_FIELD_VIOLATION`, `EMERGENCY_STOP` |

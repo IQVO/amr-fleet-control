@@ -52,12 +52,19 @@
 - **Mission** (`internal/domain/mission`): QUEUED → ASSIGNED → PICKED_UP → DONE; any open → FAILED; QUEUED →
   CANCELLED; ASSIGNED → CANCEL_REQUESTED → CANCELLED. `orderUpdateId` only increases (inv. 3), pinned to one map
   version (inv. 5), exactly one outcome (inv. 6).
+- **AreaClosure** (`internal/domain/closure`, ADR 0008): one closure per fleet and area, status OPEN → CLEARING →
+  CLOSED → OPEN (`Request`, `Cleared`, `Revert`, `Reopen`, `Stall`); the same closure id requested again is a no-op,
+  another id while closing is `ErrAlreadyClosing`. Table `area_closures` (migration 0002), one row per fleet and
+  area, loaded and saved in the fleet unit of work (only for a map with areas) before the outbox append. The robots
+  inside are computed live, never stored. The aggregate returns its four facts; their wire encoding and the use
+  cases that drive it are later changes.
 - Pure policies: `capacity` (snapshot), `dispatch` (robot choice, route plan, release window, nearest free node).
 
 ## Domain events
 
 - `LegAssigned`, `ContainerPickedUp`, `LegCompleted`, `LegFailed` (mission), `RobotStateChanged` (robot),
-  `FleetCapacityChanged` (fleet), `DeadlockDetected` (fleetmap). Internal missions publish nothing.
+  `FleetCapacityChanged` (fleet), `DeadlockDetected` (fleetmap); the area closure's `TrafficAreaClosed`,
+  `TrafficAreaClosureReverted`, `TrafficAreaReopened`, `TrafficAreaClearanceStalled` (closure; not on the wire yet). Internal missions publish nothing.
 
 ## Key use cases (internal/application/usecases, one `Service`)
 
