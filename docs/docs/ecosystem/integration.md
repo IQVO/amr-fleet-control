@@ -55,7 +55,7 @@ The ACL that would translate facility-layout's travel graph is a later plan (dec
 travel-graph event, and its graph has no coordinates and no AMR node kinds. Until then the deployment owns the map
 file (`AMR_MAP_FILE`), versioned and pinned per mission.
 
-## Outbound: the seven events
+## Outbound: the eleven events
 
 Published through the outbox to `warehouse.amr-fleet-control.events` and, under the same `id`, to
 `warehouse.amr-fleet-control.analytics` ([events](/docs/api-reference/events)). amr-fleet-control consumes no Kafka
@@ -67,9 +67,10 @@ topic.
 | `FleetCapacityChanged` | material-flow-control: its subsystem capacity view |
 | `LegFailed` with `ROBOT_BLOCKED`, `DeadlockDetected` | exception-management (WCS plan 05, relationship 8): designed for, not consumed yet |
 | `RobotStateChanged` | no consumer yet (material-flow-control skips it) |
+| `TrafficAreaClosed`, `TrafficAreaClosureReverted`, `TrafficAreaReopened`, `TrafficAreaClearanceStalled` | no consumer yet: material-flow-control reads them on demand once it asks for an area to be closed |
 
 material-flow-control's own asyncapi declares the five types it reads, so they carry no `x-no-consumer-reason`;
-`RobotStateChanged` and `DeadlockDetected` keep one until a consumer declares them.
+`RobotStateChanged`, `DeadlockDetected` and the four traffic-area facts keep one until a consumer declares them.
 
 ## Read-only consumers
 

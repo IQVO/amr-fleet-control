@@ -17,7 +17,7 @@ operations) and `apis/asyncapi.yaml` (AsyncAPI 2.6.0, version 1.0.0, 2 Kafka cha
 | Interface | Source of truth | Notes |
 | --- | --- | --- |
 | REST | `apis/openapi.yaml` | The pages under *REST* are generated from the spec with `npm run gen-api-docs`; do not edit them by hand (the `docs-api-drift` CI job fails on a difference). Caller: material-flow-control (relationship 4). |
-| Events | `apis/asyncapi.yaml` | Seven published CloudEvents types, none consumed: [events](/docs/api-reference/events); every field on [domain events](/docs/ddd/domain-events). |
+| Events | `apis/asyncapi.yaml` | Eleven published CloudEvents types, none consumed: [events](/docs/api-reference/events); every field on [domain events](/docs/ddd/domain-events). |
 | Robots | IQVO/equipment-emulator `docs/vda5050-subset.md` | VDA 5050 v3.0.0 over MQTT, fleet control's side: [VDA 5050](/docs/api-reference/vda5050). |
 | MCP, A2A | `internal/adapters/inbound/mcp/testdata/tool_registry.golden.json`, the Agent Card | Read-only, authority L1: [MCP and A2A](/docs/mcp/tools). |
 

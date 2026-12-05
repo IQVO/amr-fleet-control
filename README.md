@@ -24,7 +24,7 @@ design is warehouse-docs `docs/wcs/` (WCS section).
 | `docs/docs/ddd/` | ubiquitous language, use cases, the ddd-crew pack |
 | `docs/adr/` | ADRs 0001-0007 |
 | `apis/openapi.yaml` | the REST subsystem-controller interface (relationship 4) |
-| `apis/asyncapi.yaml` | the seven published events |
+| `apis/asyncapi.yaml` | the eleven published events |
 | `config/map.example.yaml` | the map file format |
 
 ## Architecture
@@ -42,9 +42,10 @@ Hexagonal, enforced by `internal/architecture/architecture_test.go` (arch-go):
 
 Publishes CloudEvents 1.0 (`com.warehouse.wes.amr-fleet-control.<entity>.<EventName>`) to
 `warehouse.amr-fleet-control.events` and `warehouse.amr-fleet-control.analytics`, for example
-`com.warehouse.wes.amr-fleet-control.mission.LegCompleted`. Seven types: LegAssigned, ContainerPickedUp,
+`com.warehouse.wes.amr-fleet-control.mission.LegCompleted`. Eleven types: LegAssigned, ContainerPickedUp,
 LegCompleted, LegFailed (mission), RobotStateChanged (robot), FleetCapacityChanged (fleet), DeadlockDetected
-(fleetmap). Consumes nothing from Kafka. Speaks VDA 5050 v3.0.0 to the robots on `vda5050/v3/<manufacturer>/<serialNumber>/<topic>`.
+(fleetmap), TrafficAreaClosed, TrafficAreaClosureReverted, TrafficAreaReopened, TrafficAreaClearanceStalled
+(trafficarea). Consumes nothing from Kafka. Speaks VDA 5050 v3.0.0 to the robots on `vda5050/v3/<manufacturer>/<serialNumber>/<topic>`.
 
 ## Running it
 
