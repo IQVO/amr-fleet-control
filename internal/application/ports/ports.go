@@ -9,6 +9,7 @@ import (
 
 	"github.com/IQVO/amr-fleet-control/internal/application/fleetrow"
 	"github.com/IQVO/amr-fleet-control/internal/application/vda"
+	"github.com/IQVO/amr-fleet-control/internal/domain/closure"
 	"github.com/IQVO/amr-fleet-control/internal/domain/mission"
 	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
 )
@@ -74,6 +75,14 @@ type Missions interface {
 	Update(ctx context.Context, m *mission.Mission) error
 	Get(ctx context.Context, id string) (*mission.Mission, error)
 	Open(ctx context.Context) ([]*mission.Mission, error)
+}
+
+// Closures persists the area closures of a fleet (closure.State), at most one row per area. List answers
+// the rows there are, ordered by area id; an area without a row has no closure. Save upserts the row of
+// the state's area.
+type Closures interface {
+	List(ctx context.Context, fleetID string) ([]closure.State, error)
+	Save(ctx context.Context, s closure.State) error
 }
 
 // EventSink writes domain events to the transactional outbox, in the caller's unit of work.
