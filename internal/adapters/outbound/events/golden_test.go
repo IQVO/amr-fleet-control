@@ -11,6 +11,7 @@ import (
 	"github.com/IQVO/amr-fleet-control/internal/adapters/kafka/cloudevents"
 	"github.com/IQVO/amr-fleet-control/internal/application/outbox"
 	"github.com/IQVO/amr-fleet-control/internal/domain/capacity"
+	"github.com/IQVO/amr-fleet-control/internal/domain/closure"
 	"github.com/IQVO/amr-fleet-control/internal/domain/fleetmap"
 	"github.com/IQVO/amr-fleet-control/internal/domain/mission"
 	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
@@ -69,6 +70,18 @@ func TestEveryFactIsOneCloudEventOnBothTopics(t *testing.T) {
 		{fleetmap.DeadlockDetected{DeadlockID: "dl-1", Robots: []string{"EMU/R1", "EMU/R2"}, Nodes: []string{"M2", "M1"}, At: at},
 			"fleetmap.DeadlockDetected", "AMR1",
 			`{"fleet_id":"AMR1","deadlock_id":"dl-1","robots":[{"manufacturer":"EMU","serial_number":"R1"},{"manufacturer":"EMU","serial_number":"R2"}],"node_ids":["M2","M1"],"detected_at":"2026-11-20T08:00:01Z"}`},
+		{closure.TrafficAreaClosed{FleetID: "AMR1", AreaID: "hall-a", ClosureID: "cl-1", MapVersion: "v1", HandoffPointIDs: []string{"H1", "H2"}, ClosedAt: at},
+			"trafficarea.TrafficAreaClosed", "hall-a",
+			`{"fleet_id":"AMR1","area_id":"hall-a","closure_id":"cl-1","map_version":"v1","handoff_point_ids":["H1","H2"],"closed_at":"2026-11-20T08:00:01Z"}`},
+		{closure.TrafficAreaClosureReverted{FleetID: "AMR1", AreaID: "hall-a", ClosureID: "cl-1", MapVersion: "v1", HandoffPointIDs: []string{"H1"}, RobotsInside: []robot.ID{r1}, RevertedAt: at},
+			"trafficarea.TrafficAreaClosureReverted", "hall-a",
+			`{"fleet_id":"AMR1","area_id":"hall-a","closure_id":"cl-1","map_version":"v1","handoff_point_ids":["H1"],"robots_inside":[{"manufacturer":"EMU","serial_number":"R1"}],"reverted_at":"2026-11-20T08:00:01Z"}`},
+		{closure.TrafficAreaReopened{FleetID: "AMR1", AreaID: "hall-a", ClosureID: "cl-1", MapVersion: "v1", HandoffPointIDs: []string{}, ReopenedAt: at},
+			"trafficarea.TrafficAreaReopened", "hall-a",
+			`{"fleet_id":"AMR1","area_id":"hall-a","closure_id":"cl-1","map_version":"v1","handoff_point_ids":[],"reopened_at":"2026-11-20T08:00:01Z"}`},
+		{closure.TrafficAreaClearanceStalled{FleetID: "AMR1", AreaID: "hall-a", ClosureID: "cl-1", MapVersion: "v1", HandoffPointIDs: []string{"H1"}, RobotsInside: nil, StalledAt: at},
+			"trafficarea.TrafficAreaClearanceStalled", "hall-a",
+			`{"fleet_id":"AMR1","area_id":"hall-a","closure_id":"cl-1","map_version":"v1","handoff_point_ids":["H1"],"robots_inside":[],"stalled_at":"2026-11-20T08:00:01Z"}`},
 	}
 	for i, c := range cases {
 		out := &rec{}
