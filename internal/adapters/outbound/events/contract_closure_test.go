@@ -20,6 +20,15 @@ import (
 // The published contract and the encoder are tied here: the AsyncAPI schemas (required, properties,
 // items, type const) are checked against what the encoder writes, and every example validates.
 
+// publishedExamples is one example for each message of the contract: the seven facts of the missions, robots and
+// fleet, the analytics message LegAssigned has of its own, and the four facts of the traffic areas. A message added
+// or lost fails the examples suite until this and the docs say so.
+const publishedExamples = 12
+
+// closureTimeField names the data field that carries the occurrence time of each fact; the envelope time repeats it.
+var closureTimeField = map[string]string{"TrafficAreaClosed": "closed_at", "TrafficAreaClosureReverted": "reverted_at",
+	"TrafficAreaReopened": "reopened_at", "TrafficAreaClearanceStalled": "stalled_at"}
+
 var closureFacts = []string{"TrafficAreaClosed", "TrafficAreaClosureReverted", "TrafficAreaReopened", "TrafficAreaClearanceStalled"}
 
 func loadContract(t *testing.T) map[string]any {
@@ -125,8 +134,8 @@ func TestEveryExampleValidatesAgainstItsSchema(t *testing.T) {
 			t.Errorf("%s: want exactly one example", f)
 		}
 	}
-	if checked < 8 {
-		t.Errorf("only %d examples checked", checked)
+	if checked != publishedExamples {
+		t.Errorf("%d examples checked, want %d, one for each message", checked, publishedExamples)
 	}
 }
 
@@ -143,6 +152,9 @@ func TestClosureExamplesAreConsistentWithTheirMessage(t *testing.T) {
 			at2(p, "dataschema") != "urn:warehouse:amr-fleet-control:events:"+f+":v1" ||
 			at2(p, "subject") != at2(p, "data", "area_id") {
 			t.Errorf("%s: example envelope %v", f, p)
+		}
+		if at2(p, "time") != at2(p, "data", closureTimeField[f]) {
+			t.Errorf("%s: example envelope time %v is not data.%s %v", f, at2(p, "time"), closureTimeField[f], at2(p, "data", closureTimeField[f]))
 		}
 	}
 }

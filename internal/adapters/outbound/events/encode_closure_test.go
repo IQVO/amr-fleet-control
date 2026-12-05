@@ -31,16 +31,16 @@ func closureCases() []struct {
 			closure.TrafficAreaClosed{FleetID: "AMR1", AreaID: "hall-a", ClosureID: "cl-1", MapVersion: "v1", HandoffPointIDs: []string{"H1", "H2"}, ClosedAt: local},
 			`{"fleet_id":"AMR1","area_id":"hall-a","closure_id":"cl-1","map_version":"v1","handoff_point_ids":["H1","H2"],"closed_at":"2026-11-20T08:00:01Z"}`},
 		{"reverted", "TrafficAreaClosureReverted",
-			closure.TrafficAreaClosureReverted{FleetID: "AMR1", AreaID: "hall-a", ClosureID: "cl-1", MapVersion: "v1", HandoffPointIDs: []string{"H1"},
+			closure.TrafficAreaClosureReverted{FleetID: "AMR1", AreaID: "hall-a", ClosureID: "cl-1", MapVersion: "v1", HandoffPointIDs: []string{"H1", "H2"},
 				RobotsInside: []robot.ID{r1, r2}, RevertedAt: local},
-			`{"fleet_id":"AMR1","area_id":"hall-a","closure_id":"cl-1","map_version":"v1","handoff_point_ids":["H1"],"robots_inside":[{"manufacturer":"EMU","serial_number":"R1"},{"manufacturer":"EMU","serial_number":"R2"}],"reverted_at":"2026-11-20T08:00:01Z"}`},
+			`{"fleet_id":"AMR1","area_id":"hall-a","closure_id":"cl-1","map_version":"v1","handoff_point_ids":["H1","H2"],"robots_inside":[{"manufacturer":"EMU","serial_number":"R1"},{"manufacturer":"EMU","serial_number":"R2"}],"reverted_at":"2026-11-20T08:00:01Z"}`},
 		{"reopened", "TrafficAreaReopened",
-			closure.TrafficAreaReopened{FleetID: "AMR1", AreaID: "hall-a", ClosureID: "cl-1", MapVersion: "v1", HandoffPointIDs: []string{"H1"}, ReopenedAt: local},
-			`{"fleet_id":"AMR1","area_id":"hall-a","closure_id":"cl-1","map_version":"v1","handoff_point_ids":["H1"],"reopened_at":"2026-11-20T08:00:01Z"}`},
+			closure.TrafficAreaReopened{FleetID: "AMR1", AreaID: "hall-a", ClosureID: "cl-1", MapVersion: "v1", HandoffPointIDs: []string{"H1", "H2"}, ReopenedAt: local},
+			`{"fleet_id":"AMR1","area_id":"hall-a","closure_id":"cl-1","map_version":"v1","handoff_point_ids":["H1","H2"],"reopened_at":"2026-11-20T08:00:01Z"}`},
 		{"stalled", "TrafficAreaClearanceStalled",
-			closure.TrafficAreaClearanceStalled{FleetID: "AMR1", AreaID: "hall-a", ClosureID: "cl-1", MapVersion: "v1", HandoffPointIDs: []string{"H1"},
+			closure.TrafficAreaClearanceStalled{FleetID: "AMR1", AreaID: "hall-a", ClosureID: "cl-1", MapVersion: "v1", HandoffPointIDs: []string{"H1", "H2"},
 				RobotsInside: []robot.ID{r2}, StalledAt: local},
-			`{"fleet_id":"AMR1","area_id":"hall-a","closure_id":"cl-1","map_version":"v1","handoff_point_ids":["H1"],"robots_inside":[{"manufacturer":"EMU","serial_number":"R2"}],"stalled_at":"2026-11-20T08:00:01Z"}`},
+			`{"fleet_id":"AMR1","area_id":"hall-a","closure_id":"cl-1","map_version":"v1","handoff_point_ids":["H1","H2"],"robots_inside":[{"manufacturer":"EMU","serial_number":"R2"}],"stalled_at":"2026-11-20T08:00:01Z"}`},
 	}
 }
 
@@ -148,5 +148,28 @@ func TestDescribeClosureRefusesWhatIsNotAClosureFact(t *testing.T) {
 	_, err := describeClosure("AMR1", struct{}{})
 	if err == nil || err.Error() != "events: no CloudEvents encoder for struct {}" {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// The fleet of the payload is the fleet of the sink, which is built once per fleet from its map: an event that names
+// another one does not change it.
+func TestTheFleetOfTheFactIsTheSinksNotTheEvents(t *testing.T) {
+	events := []any{
+		closure.TrafficAreaClosed{FleetID: "OTHER", AreaID: "hall-a", ClosedAt: at},
+		closure.TrafficAreaClosureReverted{FleetID: "OTHER", AreaID: "hall-a", RevertedAt: at},
+		closure.TrafficAreaReopened{FleetID: "OTHER", AreaID: "hall-a", ReopenedAt: at},
+		closure.TrafficAreaClearanceStalled{FleetID: "OTHER", AreaID: "hall-a", StalledAt: at},
+	}
+	for _, ev := range events {
+		o, err := describe("AMR1", ev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(o.data)
+		var m map[string]any
+		_ = json.Unmarshal(b, &m)
+		if m["fleet_id"] != "AMR1" {
+			t.Fatalf("%s: fleet_id = %v, want the sink's AMR1", o.name, m["fleet_id"])
+		}
 	}
 }
