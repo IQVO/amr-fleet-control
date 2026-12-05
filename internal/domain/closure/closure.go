@@ -29,6 +29,8 @@ var (
 	ErrInvalidClosure = errors.New("invalid area closure")
 	// ErrAlreadyClosing is answered by Request when the area already has a closure with another id.
 	ErrAlreadyClosing = errors.New("the area already has an open closure")
+
+	errZeroTime = fmt.Errorf("%w: the time is zero", ErrInvalidClosure)
 )
 
 // MaxReasonLength is the longest reason, counted in runes.
@@ -118,7 +120,7 @@ func (c *AreaClosure) checkRequest(closureID, reason, mapVersion string, at time
 	if closureID == "" {
 		return fmt.Errorf("%w: the closure id is empty", ErrInvalidClosure)
 	}
-	if reason == "" {
+	if strings.TrimSpace(reason) == "" {
 		return fmt.Errorf("%w: the reason is empty", ErrInvalidClosure)
 	}
 	if utf8.RuneCountInString(reason) > MaxReasonLength {
@@ -128,7 +130,7 @@ func (c *AreaClosure) checkRequest(closureID, reason, mapVersion string, at time
 		return fmt.Errorf("%w: the map version is empty", ErrInvalidClosure)
 	}
 	if at.IsZero() {
-		return fmt.Errorf("%w: the time is zero", ErrInvalidClosure)
+		return errZeroTime
 	}
 	return nil
 }
@@ -138,7 +140,10 @@ func (c *AreaClosure) Cleared(at time.Time) ([]any, error) {
 	if c.s.Status != StatusClearing {
 		return nil, c.wrongStatus("cleared")
 	}
-	c.s.Status, c.s.ClearedAt = StatusClosed, at.UTC()
+	if at.IsZero() {
+		return nil, errZeroTime
+	}
+	c.s.Status, c.s.ClearedAt, c.s.Stalled = StatusClosed, at.UTC(), false
 	return []any{TrafficAreaClosed{FleetID: c.s.FleetID, AreaID: c.s.AreaID, ClosureID: c.s.ClosureID,
 		MapVersion: c.s.MapVersion, HandoffPointIDs: slices.Clone(c.s.HandoffPointIDs), ClosedAt: c.s.ClearedAt}}, nil
 }
@@ -147,6 +152,9 @@ func (c *AreaClosure) Cleared(at time.Time) ([]any, error) {
 func (c *AreaClosure) Revert(at time.Time, inside []robot.ID) ([]any, error) {
 	if c.s.Status != StatusClosed {
 		return nil, c.wrongStatus("reverted")
+	}
+	if at.IsZero() {
+		return nil, errZeroTime
 	}
 	c.s.Status, c.s.Stalled, c.s.StalledAt = StatusClearing, false, time.Time{}
 	return []any{TrafficAreaClosureReverted{FleetID: c.s.FleetID, AreaID: c.s.AreaID, ClosureID: c.s.ClosureID,
@@ -163,7 +171,10 @@ func (c *AreaClosure) Reopen(at time.Time) ([]any, error) {
 	if c.s.Status != StatusClearing && c.s.Status != StatusClosed {
 		return nil, c.wrongStatus("reopened")
 	}
-	c.s.Status, c.s.ReopenedAt = StatusOpen, at.UTC()
+	if at.IsZero() {
+		return nil, errZeroTime
+	}
+	c.s.Status, c.s.ReopenedAt, c.s.Stalled = StatusOpen, at.UTC(), false
 	return []any{TrafficAreaReopened{FleetID: c.s.FleetID, AreaID: c.s.AreaID, ClosureID: c.s.ClosureID,
 		MapVersion: c.s.MapVersion, HandoffPointIDs: slices.Clone(c.s.HandoffPointIDs), ReopenedAt: c.s.ReopenedAt}}, nil
 }
@@ -176,6 +187,9 @@ func (c *AreaClosure) Stall(at time.Time, inside []robot.ID) ([]any, error) {
 	}
 	if c.s.Stalled {
 		return nil, nil
+	}
+	if at.IsZero() {
+		return nil, errZeroTime
 	}
 	c.s.Stalled, c.s.StalledAt = true, at.UTC()
 	return []any{TrafficAreaClearanceStalled{FleetID: c.s.FleetID, AreaID: c.s.AreaID, ClosureID: c.s.ClosureID,

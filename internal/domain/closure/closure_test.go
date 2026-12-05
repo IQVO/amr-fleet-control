@@ -92,6 +92,7 @@ func TestRequestRefusesWhatItCannotRecord(t *testing.T) {
 		{"area id", "AMR1", "", "cl-1", "x", "v1", t0, "area id"},
 		{"closure id", "AMR1", "HALL", "", "x", "v1", t0, "closure id"},
 		{"reason", "AMR1", "HALL", "cl-1", "", "v1", t0, "reason is empty"},
+		{"reason blank", "AMR1", "HALL", "cl-1", " \t ", "v1", t0, "reason is empty"},
 		{"reason length", "AMR1", "HALL", "cl-1", long, "v1", t0, "longer than"},
 		{"map version", "AMR1", "HALL", "cl-1", "x", "", t0, "map version"},
 		{"time", "AMR1", "HALL", "cl-1", "x", "v1", time.Time{}, "time"},
@@ -199,8 +200,8 @@ func TestRevertReturnsAClosedAreaToClearingNamingTheRobots(t *testing.T) {
 		t.Fatal("setup: the clearing area did not stall")
 	}
 	_, _ = c.Cleared(t1)
-	if !c.Stalled() || c.StalledAt().IsZero() {
-		t.Fatalf("setup: closing keeps the stall record, state %+v", c.State())
+	if c.Stalled() || c.StalledAt().IsZero() {
+		t.Fatalf("setup: closing keeps the time of the stall and clears the flag, state %+v", c.State())
 	}
 	at := t2.In(time.FixedZone("BRT", -3*3600))
 	evs, err := c.Revert(at, []robot.ID{r("R2"), r("R1")})
