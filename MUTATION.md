@@ -85,6 +85,28 @@ The closure loading and saving of the unit of work (`unit_closures.go`, the call
 `List` or `Save` error, the flush skipped when the unit raised no event, a flush that stops after the first closure or runs
 in map order, and a `List` or `Save` called with another context than the unit's each fail a named test.
 
+The area closures of the unit of work (`unit_closures.go`, `closures.go`, `area_clearance.go`, the closing hold in `traffic.go`,
+the refusal in `legs.go`, `closureView`) are proven by 62 hand mutants, each failing a named test (`closures_*_test.go`,
+`area_clearance_test.go`, and the config tests of `cmd/api`): the apply step (a CLOSED row ignored, an OPEN row applied,
+only the first row, no insiders, every inside robot as insider, no application at load, a missing-area report on every
+unit), the reopening (without the apply, without the schedule, the fact after the schedule's, matching by area id, an
+unknown id answering a view, an OPEN closure touched, no state change), the request (touching on every call, ignoring the
+id, no area check, another area's handoffs or a constant map version, a swallowed aggregate error, no other-area id check,
+no empty-id guard, the replay view without the robots), who is inside (holders only, node only, reversed), the stall (`>=`,
+a fixed timeout, Stall before Cleared, counted from the request), the touch rules (Cleared not saved, a no-op saved), the
+robots named by a revert (another area's), the loop (stops at the first closure, reverse order, handles OPEN rows, skips the
+area-in-map check, never or always reverts), the drain (a parked robot of a closing area kept, every parked robot or charger
+moved, the charger case alone), the hold (pickup only, drop only, `break` for `continue`, the hold after the assignment),
+the refusal (pickup only, drop only, after the insert, after the fleet-unavailable check, without `%w`), the config
+(default, variable name, `Validate`), the view (`RobotsInside` nil when OPEN), the rows of the fleet (listed for another
+fleet, a closure built for another fleet) and the flush order (after the append, before the fleet row). The tick's
+one-change-per-closure rule has no mutant: the three transitions have exclusive preconditions and one dispatch, so a
+second change in one tick cannot be written. The hold sits in the loop guard of `assignAll` and `serve` has no side
+effect, so a hold after `serve` is the same program.
+
+The closure package's reopened-id refusal and its `ClearingSince` are proven by gremlins (21 killed, 0 lived). The refusal
+sits after the status checks, so it needs no status condition of its own and no equivalent mutant exists.
+
 ## Boundary tests with exact floats
 
 `fleetmap` and `dispatch` treat distances within `1e-9` as equal. Their boundary mutants (`<` vs `<=` at exactly

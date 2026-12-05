@@ -22,6 +22,7 @@ flowchart LR
   MFC --> CL[Cancel leg]:::cmd
   ROB[robots]:::ext --> ST[Report state / connection / factsheet]:::cmd
   CLK[1 s tick]:::ext --> TK[Tick]:::cmd
+  MFC --> RC[Request / reopen closure]:::cmd
 
   RL --> PA[Assignment policy]:::pol
   ST --> PR[Release-ahead policy]:::pol
@@ -31,6 +32,8 @@ flowchart LR
   PR --> DL[Deadlock policy]:::pol
   ST --> CH[Charge policy]:::pol
   ST --> PK[Park policy]:::pol
+  TK --> CR[Clearance policy]:::pol
+  RC --> CR
 
   PA --> E1[LegAssigned]:::evt
   TR --> E2[ContainerPickedUp]:::evt
@@ -41,6 +44,8 @@ flowchart LR
   CL --> E4
   DL --> E5[DeadlockDetected]:::evt
   ST --> E6[RobotStateChanged]:::evt
+  CR --> E8[TrafficAreaClosed / ClosureReverted / ClearanceStalled]:::evt
+  RC --> E9[TrafficAreaReopened]:::evt
   E1 & E3 & E4 & E6 --> E7[FleetCapacityChanged]:::evt
 
   E1 & E2 & E3 & E4 & E7 --> RM1[material-flow-control transport and capacity views]:::rm
@@ -54,6 +59,7 @@ flowchart LR
 | --- | --- | --- |
 | Request leg | material-flow-control | `RequestLeg` |
 | Cancel leg | material-flow-control | `CancelLeg` |
+| Request closure, reopen closure | material-flow-control | `RequestClosure`, `ReopenClosure` |
 | Report connection, factsheet, state | a robot | `HandleConnection`, `HandleFactsheet`, `HandleState` |
 | Tick | the link's worker, every second | `Tick` |
 | Recover | `cmd/api` at boot | `Recover` |
@@ -72,6 +78,8 @@ flowchart LR
 | Charge | an idle robot is below `CHARGE_LOW_PERCENT` | CHARGE mission to the nearest free charger; `stopCharging` at `CHARGE_RESUME_PERCENT` |
 | Park | an idle robot stands on a port, station or waypoint | PARK mission to the nearest free parking node |
 | Unowned order | a robot reports a pending order fleet control does not own | `cancelOrder` `recover-<uuid>` |
+| Clearance | the tick, after the schedule | close a `CLEARING` area nobody is inside (`TrafficAreaClosed`); stall one past `AREA_CLEARANCE_TIMEOUT_SECONDS` once (`TrafficAreaClearanceStalled`); revert a `CLOSED` area a robot is inside again (`TrafficAreaClosureReverted`); the reopening raises `TrafficAreaReopened` itself |
+| Drain | an area is closing | robots inside leave, a parking or charger of it is left for one outside, queued legs touching it wait, a new leg into it is refused |
 | Capacity | any count changed in a unit of work | `FleetCapacityChanged` |
 
 ## Read models

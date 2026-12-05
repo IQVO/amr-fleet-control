@@ -33,8 +33,7 @@
   an area can hold more robots than its limit until one leaves. The advisory window, route planning and target selection consult the same answer.
 - **Closing area** — an area no robot may enter (`FleetMap.SetClosing`, `SetOpen`, `Closing`): only a robot inside it may
   still reserve an element of it, until it is out. Runtime state, never persisted with the reservations: the closure
-  rows (a later change) will tell it to the fleet map at the start of every unit of work; today only tests do. Not a
-  safety function.
+  rows tell it to the fleet map at the start of every unit of work. Not a safety function.
 - **Factsheet** — a robot's published capabilities (subset: series name, max speed, max load mass).
 
 ## Aggregates
@@ -54,17 +53,17 @@
   version (inv. 5), exactly one outcome (inv. 6).
 - **AreaClosure** (`internal/domain/closure`, ADR 0008): one closure per fleet and area, status OPEN → CLEARING →
   CLOSED → OPEN (`Request`, `Cleared`, `Revert`, `Reopen`, `Stall`); the same closure id requested again is a no-op,
-  another id while closing is `ErrAlreadyClosing`. Table `area_closures` (migration 0002), one row per fleet and
+  another id while closing is `ErrAlreadyClosing`; the id of a reopened closure, or of another area's closure, is refused. `ClearingSince` is the start of the current CLEARING period (the stall counts from it). Table `area_closures` (migration 0002), one row per fleet and
   area, loaded and saved in the fleet unit of work (only for a map with areas) before the outbox append. The robots
-  inside are computed live, never stored. The aggregate returns its four facts; their wire encoding and the use
-  cases that drive it are later changes.
+  inside are computed live, never stored. The aggregate returns its four facts; `RequestClosure`, `ReopenClosure` and the tick's clearance step drive it
+  (`usecases`, ADR 0008 decision 10).
 - Pure policies: `capacity` (snapshot), `dispatch` (robot choice, route plan, release window, nearest free node).
 
 ## Domain events
 
 - `LegAssigned`, `ContainerPickedUp`, `LegCompleted`, `LegFailed` (mission), `RobotStateChanged` (robot),
   `FleetCapacityChanged` (fleet), `DeadlockDetected` (fleetmap); the area closure's `TrafficAreaClosed`,
-  `TrafficAreaClosureReverted`, `TrafficAreaReopened`, `TrafficAreaClearanceStalled` (closure; not on the wire yet). Internal missions publish nothing.
+  `TrafficAreaClosureReverted`, `TrafficAreaReopened`, `TrafficAreaClearanceStalled` (closure). Internal missions publish nothing.
 
 ## Key use cases (internal/application/usecases, one `Service`)
 

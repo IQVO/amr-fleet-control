@@ -65,6 +65,27 @@ sequenceDiagram
 Routes and targets consult the rule too: a robot never plans through an area it may not enter (unless it is
 inside it, on its way out), and no parking node and no charger inside a closing area is offered as a target.
 
+## An area closes
+
+A closure request only records the closure as `CLEARING`; every later unit of work applies it to the fleet map, so
+the tick that follows keeps outsiders out and drains the robots inside:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant M as material-flow-control
+  participant API as amr-fleet-control (cmd/api)
+  participant DB as database (area_closures, fleet row, outbox)
+  M->>API: RequestClosure(closure id, area, reason)
+  API->>DB: closure CLEARING (nothing raised)
+  Note over API: every next unit loads the rows and tells the fleet map: the area is closing
+  API->>API: tick: schedule (a robot parked in the area is sent to a parking outside; queued legs touching it wait)
+  API->>API: tick: clearance (nobody inside: CLOSED; robots inside after the timeout: stall, once)
+  API->>DB: closure row, then the fact in the outbox (TrafficAreaClosed / TrafficAreaClearanceStalled)
+  M->>API: ReopenClosure(closure id)
+  API->>DB: TrafficAreaReopened first, then the schedule releases the waiting legs in the same unit
+```
+
 ## The failure path
 
 | Failure | Detected | Outcome |
