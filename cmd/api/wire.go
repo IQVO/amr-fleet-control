@@ -79,7 +79,7 @@ func wire(ctx context.Context, cfg config, log *slog.Logger) (*app, error) {
 	a := &app{log: log, cfg: cfg, pool: pool, down: &linkHolder{}, idem: postgres.NewIdempotencyStore(pool)}
 	uow, outboxRepo := postgres.NewUnitOfWork(pool), postgres.NewOutboxRepo(pool)
 	a.svc, err = usecases.NewService(m, cfg.Policy, usecases.Deps{UoW: uow, Fleets: postgres.NewFleets(pool), Robots: postgres.NewRobots(pool),
-		Missions: postgres.NewMissions(pool), Sink: events.NewSink(outboxRepo, system.IDs{}.NewID, m.FleetID()), Downlink: a.down,
+		Missions: postgres.NewMissions(pool), Closures: postgres.NewClosures(pool), Sink: events.NewSink(outboxRepo, system.IDs{}.NewID, m.FleetID()), Downlink: a.down,
 		Clock: system.Clock{}, IDs: system.IDs{}, Metrics: legMetrics(log), Log: log})
 	if err != nil {
 		pool.Close()

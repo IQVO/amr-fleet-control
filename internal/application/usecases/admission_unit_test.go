@@ -59,7 +59,7 @@ func newUnitH(t *testing.T, s fleetmap.Spec, tune func(*Config)) *unitH {
 		tune(&cfg)
 	}
 	h.svc, err = NewService(m, cfg, Deps{UoW: memory.NewUnitOfWork(st), Fleets: h.fleets, Robots: memory.NewRobots(st),
-		Missions: memory.NewMissions(st), Sink: h.events, Downlink: h.down, Clock: h.clock, IDs: memory.NewIDs("u"),
+		Missions: memory.NewMissions(st), Closures: memory.NewClosures(st), Sink: h.events, Downlink: h.down, Clock: h.clock, IDs: memory.NewIDs("u"),
 		Metrics: memory.NewMetrics(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)

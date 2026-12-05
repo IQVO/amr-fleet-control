@@ -42,7 +42,7 @@ func (w *world) start(m *fleetmap.Map, ahead int) error {
 	cfg := usecases.DefaultConfig()
 	cfg.ReleaseAhead = ahead
 	svc, err := usecases.NewService(m, cfg, usecases.Deps{UoW: memory.NewUnitOfWork(s), Fleets: w.fleets,
-		Robots: memory.NewRobots(s), Missions: w.missions, Sink: w.events, Downlink: w.down, Clock: w.clock,
+		Robots: memory.NewRobots(s), Missions: w.missions, Closures: memory.NewClosures(s), Sink: w.events, Downlink: w.down, Clock: w.clock,
 		IDs: memory.NewIDs("u"), Metrics: memory.NewMetrics(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	w.svc = svc
 	return err

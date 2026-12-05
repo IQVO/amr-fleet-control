@@ -78,6 +78,7 @@ type Deps struct {
 	Reservations ports.Reservations // the fleet row's read for the read model; NewService fills it from Fleets
 	Robots       ports.Robots
 	Missions     ports.Missions
+	Closures     ports.Closures
 	Sink         ports.EventSink
 	Downlink     ports.Downlink
 	Clock        ports.Clock
@@ -103,6 +104,9 @@ func NewService(m *fleetmap.Map, cfg Config, d Deps) (*Service, error) {
 	if d.UoW == nil || d.Fleets == nil || d.Robots == nil || d.Missions == nil || d.Sink == nil || d.Downlink == nil ||
 		d.Clock == nil || d.IDs == nil || d.Metrics == nil || d.Log == nil {
 		return nil, fmt.Errorf("%w: every dependency is required", ErrInvalidConfig)
+	}
+	if d.Closures == nil {
+		return nil, fmt.Errorf("%w: Closures is required", ErrInvalidConfig)
 	}
 	if d.Reservations == nil {
 		d.Reservations = d.Fleets

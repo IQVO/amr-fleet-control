@@ -105,7 +105,7 @@ func TestNewServiceRefusesAMissingMapOrDependency(t *testing.T) {
 	s := memory.NewStore()
 	full := func() usecases.Deps {
 		return usecases.Deps{UoW: memory.NewUnitOfWork(s), Fleets: memory.NewFleets(s), Robots: memory.NewRobots(s),
-			Missions: memory.NewMissions(s), Sink: memory.NewEvents(s), Downlink: memory.NewDownlink(), Clock: memory.NewClock(t0),
+			Missions: memory.NewMissions(s), Closures: memory.NewClosures(s), Sink: memory.NewEvents(s), Downlink: memory.NewDownlink(), Clock: memory.NewClock(t0),
 			IDs: memory.NewIDs("u"), Metrics: memory.NewMetrics(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	}
 	m := floor(t)

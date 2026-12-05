@@ -51,7 +51,7 @@ func newAPIOn(t *testing.T, m *fleetmap.Map, robots ...string) *api {
 	s := memory.NewStore()
 	uow, clock, down := memory.NewUnitOfWork(s), memory.NewClock(t0), memory.NewDownlink()
 	svc, err := usecases.NewService(m, usecases.DefaultConfig(), usecases.Deps{UoW: uow, Fleets: memory.NewFleets(s), Robots: memory.NewRobots(s),
-		Missions: memory.NewMissions(s), Sink: memory.NewEvents(s), Downlink: down, Clock: clock, IDs: memory.NewIDs("u"),
+		Missions: memory.NewMissions(s), Closures: memory.NewClosures(s), Sink: memory.NewEvents(s), Downlink: down, Clock: clock, IDs: memory.NewIDs("u"),
 		Metrics: memory.NewMetrics(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)

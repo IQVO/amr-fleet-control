@@ -87,7 +87,7 @@ func newHarnessWith(t *testing.T, m *fleetmap.Map, tune func(*usecases.Config), 
 		tune(&cfg)
 	}
 	d := usecases.Deps{UoW: memory.NewUnitOfWork(s), Fleets: h.fleets, Robots: h.robots,
-		Missions: h.missions, Sink: h.events, Downlink: h.down, Clock: h.clock, IDs: memory.NewIDs("u"), Metrics: h.metrics,
+		Missions: h.missions, Closures: memory.NewClosures(s), Sink: h.events, Downlink: h.down, Clock: h.clock, IDs: memory.NewIDs("u"), Metrics: h.metrics,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	if deps != nil {
 		deps(&d)
