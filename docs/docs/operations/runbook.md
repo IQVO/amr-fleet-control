@@ -2,7 +2,7 @@
 id: runbook
 title: Runbook
 sidebar_label: Runbook
-description: "Boot and shutdown order, the probes, one replica, what a restart does, changing the map version, stuck robots and legs, the outbox lag."
+description: "Boot and shutdown order, the probes, one replica, what a restart does, changing the map version, stuck robots and legs, an area closed to traffic, the outbox lag."
 ---
 
 # Runbook
@@ -84,11 +84,16 @@ A refusal that depends on the map (`fleet-not-found`, `unknown-handoff-point`, `
 
 ## A robot stuck HELD
 
-`HELD` means the robot reports an active `CRITICAL` or `FATAL` error (`GET /fleets/{fleetId}/robots/{manufacturer}/{serialNumber}`,
-`error_types`). A `FATAL` error fails its leg `ROBOT_FAULT` at once; otherwise its leg fails `ROBOT_BLOCKED` after
-`ROBOT_BLOCKED_TIMEOUT_SECONDS` and fleet control sends `cancelOrder`. The robot stays `HELD`, and out of assignment,
-until it stops reporting the error: clear the cause on the robot (with the emulator, `POST /faults` with
-`"active":false`). Fleet control never clears a robot error itself.
+`HELD` means the robot reports an active `CRITICAL` or `FATAL` error, or its VDA 5050 `safetyState` shows a
+protective field violation or an emergency stop; `error_types` of
+`GET /fleets/{fleetId}/robots/{manufacturer}/{serialNumber}` names which (`SAFETY_FIELD_VIOLATION`,
+`EMERGENCY_STOP` are derived from the state's `safetyState`: the robot lists no error of its own for
+them). A `FATAL` error fails its leg `ROBOT_FAULT` at once; otherwise its leg fails `ROBOT_BLOCKED` after
+`ROBOT_BLOCKED_TIMEOUT_SECONDS` and fleet control sends `cancelOrder`. The robot stays `HELD`, and out of
+assignment, until it stops reporting the error or the safety state clears: clear the cause on the robot
+(with the emulator, `POST /faults` with `"active":false`). Fleet control never clears a robot error itself.
+None of this is a safety function: a person is protected by the robot's own safety-rated scanner and stop
+circuit.
 
 ## A leg stuck ASSIGNED
 
@@ -103,6 +108,54 @@ until it stops reporting the error: clear the cause on the robot (with the emula
    after `ROBOT_OFFLINE_TIMEOUT_SECONDS` more.
 
 `cmd/api` logs a robot command it could not hand to the sender at `WARN` (`robot command not sent; ...`).
+
+## An area closed to traffic
+
+A traffic area of the map (ADR 0007) can be closed to traffic and opened again over REST. material-flow-control calls
+these routes when an area restriction starts and ends; an operator can call them by hand with the same shape.
+
+**Close.** `POST /fleets/{fleetId}/area-closures` with `Idempotency-Key` and
+`{"closure_id": "...", "area_id": "...", "reason": "..."}` (`closure_id` and `area_id` 1 to 128 characters, `reason` 1 to
+200 and not blank). `202` means the closure is `CLEARING`, not that the area is empty: no robot is sent into the area
+any more, a robot inside leaves by any route. The same `closure_id` again answers the same closure. A different `closure_id` on an area that is already
+closing is `409 area-already-closing` (RETRYABLE): reopen the first closure, or use its id.
+
+**Read.** `GET /fleets/{fleetId}/area-closures/{closureId}` reads one closure, `GET /fleets/{fleetId}/area-closures`
+lists every closure of the fleet by area id (a reopened area keeps its row, status `OPEN`), and `GET /fleets/{fleetId}`
+shows `areas[].closure` while an area is `CLEARING` or `CLOSED`. The same reads are the MCP tools `get_area_closure`
+and `list_area_closures` and the A2A skills of the same names. `robots_inside` of a closure lists the robots holding an
+element of the area and the robots standing in it, online or not; `areas[].robots_inside` of the fleet read lists only the
+robots holding an element, so the two can differ.
+
+| Status | Meaning |
+| --- | --- |
+| `CLEARING` | the area is closing: nobody new enters, a robot inside may still be there. `stalled: true` says it has been so longer than `AREA_CLEARANCE_TIMEOUT_SECONDS` (default 60) |
+| `CLOSED` | nobody is inside and the fleet controller sends no robot there. A robot found inside again (pushed by hand, a stale report) puts it back to `CLEARING` |
+| `OPEN` | reopened; the row stays as the history of the area |
+
+**A stall.** When a closure has been `CLEARING` longer than `AREA_CLEARANCE_TIMEOUT_SECONDS`, the fact
+`TrafficAreaClearanceStalled` names the robots still inside and the closure shows `stalled: true`. Fleet control never
+evicts a robot: a `HELD`, charging, offline or boxed-in robot is moved or recovered by a person. The timeout restarts
+after a revert. The chart sets `AREA_CLEARANCE_TIMEOUT_SECONDS` through `config.areaClearanceTimeoutSeconds` (60); unset means 60 seconds too.
+
+**A robot waiting at a closed area.** A robot whose next node is in a `CLEARING` or `CLOSED` area waits at the border:
+`waiting_for_area` on `GET .../robots/{manufacturer}/{serialNumber}` and on `robots[]` of the fleet read gives the area, the
+node it needs, since when and the closure (the wait's blocker is `area:<areaId>`). Its leg stays `ASSIGNED` or
+`PICKED_UP`, tries a detour after `REROUTE_AFTER_SECONDS`, goes on when the area reopens and is never failed for it. The
+wait is visible, not alarmed: no fact is raised for it. A wait left behind by a reopening is not shown; the next
+tick removes it.
+
+**Reopen.** `POST /fleets/{fleetId}/area-closures/{closureId}/reopening` (no body; one sent anyway is ignored) answers
+`200` with the closure `OPEN`, also for a closure that already was. The legs that waited for the area and the parked
+robots move in the same unit, and `TrafficAreaReopened` is published before the leg facts.
+
+**Problems.** `area-closed` (`422`, on `POST /fleets/{fleetId}/legs`: a pickup or drop is in a closing area; the leg is not
+stored, retry after the reopening), `area-already-closing` (`409`), `area-not-found` (`422`: the area is not on this
+fleet's map), `closure-not-found` (`404`). All four are RETRYABLE, so a retry under the same key executes again;
+`invalid-parameter` (`400`, FINAL) covers an empty or over-long field, a blank reason and another area's closure id.
+
+This is no safety function: a person is protected by the robot's own safety-rated scanner and stop circuit; "closed"
+means the fleet controller holds no reservation in the area and sends no robot there.
 
 ## The outbox
 

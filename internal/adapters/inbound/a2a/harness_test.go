@@ -43,6 +43,33 @@ func (fakeReads) Robot(context.Context, string, robot.ID) (usecases.RobotView, e
 	return usecases.RobotView{}, usecases.ErrRobotNotFound
 }
 
+// fixtureClosures are two closures: A1 CLEARING and stalled with R1 inside, A2 CLOSED with nobody.
+func fixtureClosures() []usecases.ClosureView {
+	return []usecases.ClosureView{
+		{ClosureID: "cl-1", AreaID: "A1", Status: "CLEARING", Reason: "maintenance", RequestedAt: at0, Stalled: true,
+			RobotsInside: []robot.ID{{Manufacturer: "EMU", SerialNumber: "R1"}}},
+		{ClosureID: "cl-2", AreaID: "A2", Status: "CLOSED", Reason: "floor work", RequestedAt: at0, ClearedAt: at0.Add(time.Minute), RobotsInside: []robot.ID{}}}
+}
+
+func (fakeReads) Closure(_ context.Context, fleetID, closureID string) (usecases.ClosureView, error) {
+	if fleetID != "AMR1" {
+		return usecases.ClosureView{}, usecases.ErrFleetNotFound
+	}
+	for _, c := range fixtureClosures() {
+		if c.ClosureID == closureID {
+			return c, nil
+		}
+	}
+	return usecases.ClosureView{}, usecases.ErrClosureNotFound
+}
+
+func (fakeReads) Closures(_ context.Context, fleetID string) ([]usecases.ClosureView, error) {
+	if fleetID != "AMR1" {
+		return nil, usecases.ErrFleetNotFound
+	}
+	return fixtureClosures(), nil
+}
+
 func agent(t *testing.T, reads Reads) *a2aclient.Client {
 	t.Helper()
 	srv := httptest.NewServer(Handler(NewExecutor(Deps{Reads: reads})))

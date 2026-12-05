@@ -50,10 +50,20 @@ description: "FleetMap, Robot and Mission: the six invariants, which aggregate e
 The policies `capacity` (snapshot and `FleetCapacityChanged` on a count change) and `dispatch` (`Choose`, `Plan`,
 `Window`, `NearestFree`) are pure functions over these aggregates.
 
+## AreaClosure (`internal/domain/closure`)
+
+| | |
+| --- | --- |
+| Identity | the area: one closure per fleet and area; row `area_closures (fleet_id, area_id)` |
+| State | closure id, status `OPEN`, `CLEARING` or `CLOSED`, reason (at most 200 characters), map version, handoff points (sorted), and the times requested, cleared, reopened and stalled (UTC); `stalled` holds while the status is `CLEARING` and a stall time is set. The robots inside are computed live, never stored. |
+| Commands | `Request`, `Cleared`, `Revert`, `Reopen`, `Stall` |
+| Invariants | `OPEN` to `CLEARING` only by `Request`, which refuses an empty closure id, reason or map version, a reason over 200 characters and a zero time. `CLEARING` to `CLOSED` only by `Cleared`; `CLOSED` to `CLEARING` only by `Revert`; `CLEARING` or `CLOSED` to `OPEN` only by `Reopen`. A request with another closure id while `CLEARING` or `CLOSED` is refused. A `CLEARING` period stalls at most once. |
+| Events | `TrafficAreaClosed` (cleared), `TrafficAreaClosureReverted` (reverted, naming the robots inside), `TrafficAreaReopened` (reopened), `TrafficAreaClearanceStalled` (stalled, naming the robots inside). Requesting publishes nothing. The wire encoding of these facts is a later change. |
+
 ## The consistency boundary: the fleet row
 
-The three aggregates change TOGETHER (an assignment reserves nodes, gives the robot a mission and assigns the leg),
+The aggregates change TOGETHER (an assignment reserves nodes, gives the robot a mission and assigns the leg),
 so the transactional boundary is the fleet, not one aggregate: every write locks `fleets` (`SELECT ... FOR UPDATE`),
-loads the reservations, every robot and every open mission, and saves the changed ones in the same transaction as
+loads the reservations, every robot, every open mission and, for a map with areas, the area closures, and saves the changed ones in the same transaction as
 the events. With one worker per process and the serial unit of work in front of it, writes are serial; the lock keeps
 them serial even across processes. The fleet is small (tens of robots), so the whole-fleet load is cheap.

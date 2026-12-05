@@ -76,3 +76,137 @@ func TestLoadMapRefusesUnknownFieldsBadYAMLAndInvalidMaps(t *testing.T) {
 		t.Fatalf("length = %v", p.Length)
 	}
 }
+
+// ringMap is a four-node map file body whose `areas:` block the cases append.
+const ringMap = `fleetId: A
+mapId: S
+version: "1"
+nodes:
+  - {id: P, x: 0, y: 0, kind: PARKING}
+  - {id: Q, x: 3, y: 0, kind: STATION, handoffPoint: Q1}
+  - {id: R, x: 3, y: 4, kind: WAYPOINT}
+  - {id: S, x: 0, y: 4, kind: WAYPOINT}
+edges:
+  - {id: P-Q, a: P, b: Q}
+  - {id: Q-R, a: Q, b: R}
+  - {id: R-S, a: R, b: S}
+  - {id: S-P, a: S, b: P}
+`
+
+// ADR 0007: the `areas:` block decodes into the map's areas with their kind and limits.
+func TestLoadMapDecodesTheAreasBlock(t *testing.T) {
+	m := mustLoadMap(t, ringMap+`areas:
+  - id: RACK_FACE
+    kind: ROBOT_ONLY
+    nodes: [P, Q]
+    edges: [P-Q]
+    maxSpeed: 0.5
+    maxRobots: 2
+  - {id: DOCK, kind: SHARED, nodes: [R]}
+`)
+	got := m.Areas()
+	if len(got) != 2 || got[0].ID != "DOCK" || got[1].ID != "RACK_FACE" {
+		t.Fatalf("Areas = %+v, want DOCK then RACK_FACE", got)
+	}
+	a, ok := m.Area("RACK_FACE")
+	if !ok || a.Kind != fleetmap.AreaRobotOnly || a.MaxSpeed != 0.5 || a.MaxRobots != 2 || !a.ContainsEdge("P-Q") {
+		t.Fatalf("RACK_FACE = %+v %v", a, ok)
+	}
+	if a, ok := m.Area("DOCK"); !ok || a.Kind != fleetmap.AreaShared || a.MaxSpeed != 0 || a.MaxRobots != 0 {
+		t.Fatalf("DOCK = %+v %v", a, ok)
+	}
+	if _, ok := m.Area("NOPE"); ok {
+		t.Fatal("an unknown area was found")
+	}
+}
+
+// ADR 0007 decision 4 through the file loader: the area's speed limit reaches its edges and no other, and
+// AreaOfNode answers for a member, for a node outside every area and for an unknown node.
+func TestLoadMapBakesTheAreaSpeedAndAnswersAreaOfNode(t *testing.T) {
+	m := mustLoadMap(t, ringMap+`areas:
+  - {id: RACK_FACE, kind: ROBOT_ONLY, nodes: [P, Q], edges: [P-Q], maxSpeed: 0.5, maxRobots: 2}
+`)
+	if a, ok := m.AreaOfNode("Q"); !ok || a.ID != "RACK_FACE" {
+		t.Fatalf("AreaOfNode(Q) = %+v %v, want RACK_FACE", a, ok)
+	}
+	if _, ok := m.AreaOfNode("S"); ok {
+		t.Fatal("S is in no area")
+	}
+	if _, ok := m.AreaOfNode("N9"); ok {
+		t.Fatal("an unknown node resolved to an area")
+	}
+	if a, ok := m.AreaOfEdge("P-Q"); !ok || a.ID != "RACK_FACE" {
+		t.Fatalf("AreaOfEdge(P-Q) = %+v %v, want RACK_FACE", a, ok)
+	}
+	if e, _ := m.Edge("P-Q"); e.MaxSpeed != 0.5 {
+		t.Fatalf("P-Q maxSpeed = %v, want the area's 0.5", e.MaxSpeed)
+	}
+	for _, id := range []string{"Q-R", "R-S", "S-P"} {
+		if e, _ := m.Edge(id); e.MaxSpeed != 0 {
+			t.Fatalf("%s maxSpeed = %v, want 0: the edge is outside every area", id, e.MaxSpeed)
+		}
+	}
+}
+
+func mustLoadMap(t *testing.T, body string) *fleetmap.Map {
+	t.Helper()
+	m, err := config.LoadMap(write(t, body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// ADR 0007: an unknown key inside an area is refused like any other unknown key, a maxRobots with a
+// fractional part is refused by the decoder, and the domain refusals arrive wrapped with ErrInvalidMap
+// and the file path.
+func TestLoadMapRefusesBadAreas(t *testing.T) {
+	cases := []struct {
+		name       string
+		body       string
+		want       string
+		invalidMap bool
+	}{
+		{"unknown key inside an area", "  - {id: A, kind: SHARED, nodes: [P], colour: red}\n", "colour", false},
+		{"fractional maxRobots", "  - {id: A, kind: SHARED, nodes: [P], maxRobots: 2.5}\n", "maxRobots", false},
+		{"maxRobots is not a number", "  - {id: A, kind: SHARED, nodes: [P], maxRobots: two}\n", "maxRobots", false},
+		{"negative maxRobots", "  - {id: A, kind: SHARED, nodes: [P], maxRobots: -1}\n", "area A has a negative maxRobots", true},
+		{"unknown kind", "  - {id: A, kind: PEDESTRIAN, nodes: [P]}\n", `area A has kind "PEDESTRIAN"`, true},
+		{"lowercase id", "  - {id: a, kind: SHARED, nodes: [P]}\n", `area id "a" must match [A-Z0-9_]+`, true},
+		{"node in two areas", "  - {id: A, kind: SHARED, nodes: [P]}\n  - {id: B, kind: ROBOT_ONLY, nodes: [P]}\n", "node P is in areas A and B", true},
+		{"infinite maxSpeed", "  - {id: A, kind: SHARED, nodes: [P], maxSpeed: .inf}\n", "area A has a non-finite maxSpeed", true},
+		{"edge leaving the area", "  - {id: A, kind: SHARED, nodes: [P], edges: [P-Q]}\n", "edge P-Q of area A ends at node Q outside the area", true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := write(t, ringMap+"areas:\n"+c.body)
+			_, err := config.LoadMap(p)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("LoadMap = %v, want an error containing %q", err, c.want)
+			}
+			if errors.Is(err, fleetmap.ErrInvalidMap) != c.invalidMap {
+				t.Fatalf("LoadMap = %v, want errors.Is(ErrInvalidMap) = %v", err, c.invalidMap)
+			}
+			if c.invalidMap && !strings.Contains(err.Error(), p) {
+				t.Fatalf("LoadMap = %v, want the file path %s", err, p)
+			}
+		})
+	}
+}
+
+// A map file with no areas block (every map before ADR 0007) still loads and answers no area.
+func TestLoadMapWithoutAreasAnswersNoArea(t *testing.T) {
+	m, err := config.LoadMap(write(t, ringMap))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Areas(); len(got) != 0 {
+		t.Fatalf("Areas = %+v, want none", got)
+	}
+	if _, ok := m.AreaOfNode("P"); ok {
+		t.Fatal("P is in an area")
+	}
+	if e, _ := m.Edge("P-Q"); e.MaxSpeed != 0 {
+		t.Fatalf("P-Q maxSpeed = %v, want 0", e.MaxSpeed)
+	}
+}

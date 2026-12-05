@@ -9,6 +9,7 @@ import (
 
 	"github.com/IQVO/amr-fleet-control/internal/application/fleetrow"
 	"github.com/IQVO/amr-fleet-control/internal/application/vda"
+	"github.com/IQVO/amr-fleet-control/internal/domain/closure"
 	"github.com/IQVO/amr-fleet-control/internal/domain/mission"
 	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
 )
@@ -43,12 +44,19 @@ type UnitOfWork interface {
 	AfterCommit(ctx context.Context, fn func())
 }
 
+// Reservations reads the fleet row's persisted state without locking it: the read model's view of
+// what every robot holds (fleetmap.State inside fleetrow.Record). A reader (cmd/mcp, cmd/a2a) gets
+// only this; false = no row yet.
+type Reservations interface {
+	Get(ctx context.Context, fleetID string) (fleetrow.Record, bool, error)
+}
+
 // Fleets persists one row per fleet (fleetrow.Record). Lock takes the row lock (SELECT ... FOR
 // UPDATE) for the unit of work: every write holds it (decision D18). false = no row yet; Save
 // upserts.
 type Fleets interface {
+	Reservations
 	Lock(ctx context.Context, fleetID string) (fleetrow.Record, bool, error)
-	Get(ctx context.Context, fleetID string) (fleetrow.Record, bool, error)
 	Save(ctx context.Context, fleetID string, r fleetrow.Record) error
 }
 
@@ -67,6 +75,20 @@ type Missions interface {
 	Update(ctx context.Context, m *mission.Mission) error
 	Get(ctx context.Context, id string) (*mission.Mission, error)
 	Open(ctx context.Context) ([]*mission.Mission, error)
+}
+
+// ClosureReader reads the area closures of a fleet (closure.State), at most one row per area. List answers
+// the rows there are, ordered by area id; an area without a row has no closure. A reader (cmd/mcp, cmd/a2a)
+// holds only this: its type has no Save.
+type ClosureReader interface {
+	List(ctx context.Context, fleetID string) ([]closure.State, error)
+}
+
+// Closures persists the area closures of a fleet: the reads of ClosureReader and Save, which upserts the row
+// of the state's area.
+type Closures interface {
+	ClosureReader
+	Save(ctx context.Context, s closure.State) error
 }
 
 // EventSink writes domain events to the transactional outbox, in the caller's unit of work.

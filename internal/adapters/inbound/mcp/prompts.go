@@ -17,6 +17,7 @@ Procedure:
 Interpretation:
 - QUEUED with robotsAvailable 0: every robot is busy, charging (SUSPENDED), blocked (HELD) or offline (STOPPED); the leg waits.
 - FAILED ROBOT_BLOCKED: the robot was blocked or deadlocked longer than the timeout; exception-management has a case. ROBOT_OFFLINE: the robot stopped reporting. ORDER_REJECTED: the robot refused the order (errorType names why) — the map and the robot's world disagree.
+- A robot with waitingForArea waits at an area a closure closes (get_area_closure names it): its leg stays ASSIGNED or PICKED_UP and goes on when the area reopens. A closure with stalled true has a robot still inside that fleet control never evicts: a person moves or recovers it.
 - containerOnRobot is only on the event; a leg that failed after PICKED_UP left the container on the robot.
 Escalate to the human fleet operator when: a robot stays HELD or STOPPED, or ORDER_REJECTED repeats. Requesting, cancelling and retrying legs are material-flow-control's REST calls — nothing in this server can perform them, so do not promise them.
 Done means: you have reported the leg's status and reason as recorded, its robot's state, and named the escalation when the state warrants it.`

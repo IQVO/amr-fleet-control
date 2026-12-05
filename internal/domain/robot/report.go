@@ -2,17 +2,20 @@ package robot
 
 import "time"
 
-// VDA 5050 error levels and the error types fleet control acts on.
+// VDA 5050 error levels and the error types fleet control acts on. The safety types are not
+// VDA 5050 errorTypes: the codec derives them from the state's safetyState (ADR 0007 decision 8).
 const (
 	LevelWarning  = "WARNING"
 	LevelUrgent   = "URGENT"
 	LevelCritical = "CRITICAL"
 	LevelFatal    = "FATAL"
 
-	ErrTypeValidation   = "VALIDATION_FAILURE"
-	ErrTypeInvalidOrder = "INVALID_ORDER"
-	ErrTypeBlocked      = "ROBOT_BLOCKED"
-	ErrTypeBatteryEmpty = "BATTERY_EMPTY"
+	ErrTypeValidation           = "VALIDATION_FAILURE"
+	ErrTypeInvalidOrder         = "INVALID_ORDER"
+	ErrTypeBlocked              = "ROBOT_BLOCKED"
+	ErrTypeBatteryEmpty         = "BATTERY_EMPTY"
+	ErrTypeSafetyFieldViolation = "SAFETY_FIELD_VIOLATION"
+	ErrTypeEmergencyStop        = "EMERGENCY_STOP"
 )
 
 // VDA 5050 action statuses.

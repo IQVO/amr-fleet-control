@@ -115,10 +115,28 @@ func DecodeState(b []byte) (vda.State, error) {
 	for _, l := range s.Loads {
 		rep.LoadIDs = append(rep.LoadIDs, l.LoadID)
 	}
+	// ADR 0007 decision 8: the safety state is a fact. Its errors come first, so that
+	// Report.Blocking names the safety state when the robot lists errors of its own too.
+	rep.Errors = safetyErrors(s.SafetyState)
 	for _, e := range s.Errors {
 		rep.Errors = append(rep.Errors, robot.Error{Type: e.ErrorType, Level: e.ErrorLevel})
 	}
 	return vda.State{Robot: id, Report: rep}, nil
+}
+
+// safetyErrors maps the state's safetyState to CRITICAL robot errors: a protective field violation,
+// then an emergency stop other than NONE (an absent safetyState, or an empty activeEmergencyStop,
+// is no stop). An if chain, not a switch: the cover profile opens no block on a switch case's
+// condition, so its mutants would read NOT COVERED (MUTATION.md).
+func safetyErrors(s SafetyState) []robot.Error {
+	var out []robot.Error
+	if s.FieldViolation {
+		out = append(out, robot.Error{Type: robot.ErrTypeSafetyFieldViolation, Level: robot.LevelCritical})
+	}
+	if s.ActiveEmergencyStop != "" && s.ActiveEmergencyStop != "NONE" {
+		out = append(out, robot.Error{Type: robot.ErrTypeEmergencyStop, Level: robot.LevelCritical})
+	}
+	return out
 }
 
 func states(in []ActionState) []robot.ActionState {

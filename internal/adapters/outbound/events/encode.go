@@ -1,10 +1,10 @@
 package events
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/IQVO/amr-fleet-control/internal/domain/capacity"
+	"github.com/IQVO/amr-fleet-control/internal/domain/closure"
 	"github.com/IQVO/amr-fleet-control/internal/domain/fleetmap"
 	"github.com/IQVO/amr-fleet-control/internal/domain/mission"
 	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
@@ -142,8 +142,10 @@ func describe(fleetID string, e any) (occurrence, error) {
 			s.RobotsAvailable, s.RobotsCharging, s.RobotsHeld, s.LegsQueued, s.LegsActive, s.At.UTC()}}, nil
 	case fleetmap.DeadlockDetected:
 		return describeDeadlock(fleetID, ev)
+	case closure.TrafficAreaClosed, closure.TrafficAreaClosureReverted, closure.TrafficAreaReopened, closure.TrafficAreaClearanceStalled:
+		return describeClosure(fleetID, ev)
 	default:
-		return occurrence{}, fmt.Errorf("events: no CloudEvents encoder for %T", e)
+		return occurrence{}, errNoEncoder(e)
 	}
 }
 

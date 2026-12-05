@@ -74,10 +74,14 @@ func (u *unit) youngest(keys []string) *mission.Mission {
 	return out
 }
 
-// reroute plans the horizon again from the base end around every node another robot holds.
+// reroute plans the horizon again from the base end around every node another robot holds and
+// every area the admission rule refuses to this robot.
 func (u *unit) reroute(ms *mission.Mission) bool {
 	key, route := ms.Robot().Key(), ms.Route()
-	avoid := map[string]bool{}
+	avoid := u.avoidFor(key)
+	if avoid == nil {
+		avoid = map[string]bool{}
+	}
 	for _, n := range u.s.m.NodeIDs() {
 		if h, ok := u.fm.NodeHolder(n); ok && h != key {
 			avoid[n] = true
@@ -103,11 +107,11 @@ func (u *unit) chargeAll() error {
 		if r.MissionID() != "" || !r.NeedsCharge(u.s.cfg.ChargeLow) {
 			continue
 		}
-		ch, ok := dispatch.NearestFree(u.s.m, r.Node(), fleetmap.Charger, u.freeFor(k))
+		ch, ok := dispatch.NearestFree(u.s.m, r.Node(), fleetmap.Charger, u.avoidFor(k), u.freeFor(k))
 		if !ok {
 			continue
 		}
-		route, ok := dispatch.Plan(u.s.m, r.Node(), []dispatch.Target{{Node: ch, Action: mission.ActionCharge}}, nil)
+		route, ok := dispatch.Plan(u.s.m, r.Node(), []dispatch.Target{{Node: ch, Action: mission.ActionCharge}}, u.avoidFor(k))
 		if !ok {
 			continue
 		}
@@ -144,15 +148,10 @@ func (u *unit) stopCharging() {
 func (u *unit) assignAll() error {
 	cands := u.candidates()
 	for _, ms := range u.missions {
-		if ms.Status() != mission.Queued || len(cands) == 0 {
+		if ms.Status() != mission.Queued || len(cands) == 0 || u.heldByClosure(ms) {
 			continue
 		}
-		c, ok := dispatch.Choose(u.s.m, ms.PickupNode(), cands)
-		if !ok {
-			continue
-		}
-		route, ok := dispatch.Plan(u.s.m, c.Node, []dispatch.Target{{Node: ms.PickupNode(), Action: mission.ActionPick},
-			{Node: ms.DropNode(), Action: mission.ActionDrop}}, nil)
+		c, route, ok := u.serve(ms, cands)
 		if !ok {
 			continue
 		}
@@ -186,14 +185,15 @@ func (u *unit) parkAll() error {
 		if r.MissionID() != "" || !r.Assignable(u.s.cfg.ChargeLow) {
 			continue
 		}
-		if n, _ := u.s.m.Node(r.Node()); n.Kind == fleetmap.Parking || n.Kind == fleetmap.Charger {
+		_, closing := u.closingAreaOf(r.Node()) // a parking or charger of a closing area is left, not kept
+		if n, _ := u.s.m.Node(r.Node()); (n.Kind == fleetmap.Parking || n.Kind == fleetmap.Charger) && !closing {
 			continue
 		}
-		p, ok := dispatch.NearestFree(u.s.m, r.Node(), fleetmap.Parking, u.freeFor(k))
+		p, ok := dispatch.NearestFree(u.s.m, r.Node(), fleetmap.Parking, u.avoidFor(k), u.freeFor(k))
 		if !ok {
 			continue
 		}
-		if route, ok := dispatch.Plan(u.s.m, r.Node(), []dispatch.Target{{Node: p}}, nil); ok && len(route) > 1 {
+		if route, ok := dispatch.Plan(u.s.m, r.Node(), []dispatch.Target{{Node: p}}, u.avoidFor(k)); ok && len(route) > 1 {
 			if err := u.startInternal(r, mission.Park, route); err != nil {
 				return err
 			}
@@ -202,16 +202,24 @@ func (u *unit) parkAll() error {
 	return nil
 }
 
-// freeFor: a node no other robot holds and no other active mission ends at.
+// freeFor: a node no other robot holds, no other active mission ends at, and that is inside no
+// closing area: no parking and no charger of a closing area is a target, so a robot inside one is
+// sent out of it.
 func (u *unit) freeFor(key string) func(string) bool {
-	targeted := map[string]bool{}
+	targeted, closing := map[string]bool{}, map[string]bool{}
 	for _, ms := range u.missions {
 		if ms.Active() && ms.Robot().Key() != key {
 			route := ms.Route()
 			targeted[route[len(route)-1].Node] = true
 		}
 	}
+	for _, id := range u.fm.Closing() {
+		closing[id] = true
+	}
 	return func(n string) bool {
+		if a, in := u.s.m.AreaOfNode(n); in && closing[a.ID] {
+			return false
+		}
 		h, held := u.fm.NodeHolder(n)
 		return (!held || h == key) && !targeted[n]
 	}

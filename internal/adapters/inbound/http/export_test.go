@@ -1,6 +1,11 @@
 package http
 
-import "net/http"
+import (
+	"encoding/json"
+	"net/http"
+
+	"github.com/IQVO/amr-fleet-control/internal/application/usecases"
+)
 
 // ProblemEntry exposes the production catalogue to the replay-class test.
 type ProblemEntry struct {
@@ -43,3 +48,12 @@ func Refuse(w http.ResponseWriter, r *http.Request, slug string) {
 	}
 	panic("unknown problem slug " + slug)
 }
+
+// MaxIDLen is the bound of every identifier, which the OpenAPI Id schema repeats.
+const MaxIDLen = maxIDLen
+
+// ClosureJSON is the body the handlers write for a closure view.
+func ClosureJSON(v usecases.ClosureView) ([]byte, error) { return json.Marshal(toClosure(v)) }
+
+// WaitingJSON is the body the handlers write for a robot waiting at a closed area.
+func WaitingJSON(v *usecases.WaitingView) ([]byte, error) { return json.Marshal(toWaiting(v)) }

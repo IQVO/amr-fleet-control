@@ -29,9 +29,9 @@ Execution context (it carries out legs another context decides) and gateway to a
 
 | From | Message | Channel |
 | --- | --- | --- |
-| material-flow-control | request a leg, cancel a leg, read a leg / the fleet / a robot | REST (relationship 4) |
+| material-flow-control | request a leg, cancel a leg, close an area, reopen a closure, read a leg / the fleet / a robot / a closure / the closures | REST (relationship 4) |
 | the robots | `connection`, `factsheet`, `state` | MQTT, VDA 5050 v3.0.0 (relationship 6) |
-| warehouse-ops-agent, warehouse-console | reads | MCP, A2A (read-only) |
+| warehouse-ops-agent, warehouse-console | reads (the fleet, legs, robots, area closures) | MCP, A2A (read-only) |
 | facility-layout | (deferred: a map file instead) | (relationship 3) |
 
 ## Outbound communication
@@ -46,7 +46,8 @@ Execution context (it carries out legs another context decides) and gateway to a
 ## Ubiquitous language
 
 Robot, Mission, Order, Node, Edge, Base, Horizon, Action, Factsheet, ChargingStation, Leg, Handoff point, Map
-version, Reservation, Wait, Wait-for graph, Deadlock, PackML state, Capacity: see
+version, Reservation, Wait, Wait-for graph, Deadlock, PackML state, Capacity, Traffic area, area speed limit,
+area robot limit, Inside, closing area, admission rule, waiting for an area: see
 [ubiquitous language](/docs/ddd/ubiquitous-language).
 
 ## Business decisions (as built)
@@ -66,11 +67,18 @@ version, Reservation, Wait, Wait-for graph, Deadlock, PackML state, Capacity: se
 | D13 | The registry is learned from the robots' own `connection`, `state` and `factsheet`. |
 | D14 | One map version per process; missions pinned to it; at boot every open mission of another version ends `MAP_VERSION_RETIRED` and the old reservations are dropped. |
 | D15 | Event entities `mission`, `robot`, `fleet`, `fleetmap`; `ContainerPickedUp` added to the context page's outbound list. |
-| D16 | Every accepted leg ends in exactly one `LegCompleted` or `LegFailed` with reason `CANCELLED`, `ROBOT_BLOCKED`, `ROBOT_FAULT`, `ROBOT_OFFLINE`, `ORDER_REJECTED`, `PICK_FAILED`, `DROP_FAILED` or `MAP_VERSION_RETIRED`, plus `robot_error` and `container_on_robot`. |
+| D16 | Every accepted leg ends in exactly one `LegCompleted` or `LegFailed` with reason `CANCELLED`, `ROBOT_BLOCKED`, `ROBOT_FAULT`, `ROBOT_OFFLINE`, `ORDER_REJECTED`, `PICK_FAILED`, `DROP_FAILED` or `MAP_VERSION_RETIRED`, plus `robot_error` and `container_on_robot`; a robot `HELD` longer than `ROBOT_BLOCKED_TIMEOUT_SECONDS` fails `ROBOT_BLOCKED` with `robot_error` = its blocking error, a robot error or the safety state (`SAFETY_FIELD_VIOLATION`, `EMERGENCY_STOP`). |
 | D17 | Cancellation: QUEUED at once (`200`); ASSIGNED -> `cancelOrder` (`202`, `CANCEL_REQUESTED`) ending `CANCELLED` on the robot's answer (FINISHED or FAILED) or the cancel's own timeout; PICKED_UP `409 leg-not-cancellable`; ended `409 leg-ended`. A `CANCEL_REQUESTED` leg reached by a timeout or a map retirement ends `CANCELLED` with the robot's reported load. |
 | D18 | One MQTT link, one ordered worker (messages and the 1 s tick), one replica, every write under the fleet-row lock and the serial unit of work. |
 | D19 | No inbox: a `state` is a full snapshot; acceptance = the `orderId` and `orderUpdateId` show; rejection = the rejection count rises while unacknowledged, or `ORDER_RESEND_LIMIT` resends; resend after `ORDER_RESEND_AFTER`; an unowned pending order gets `cancelOrder`; a robot with a cancel in flight is offered nothing. |
 | D20 | Capacity is a snapshot of seven counts, published as `FleetCapacityChanged` on every count change, never periodically. |
+| D21 | Traffic areas are map data: a named, disjoint set of nodes and edges of one map version with a kind (`ROBOT_ONLY`, `SHARED`), an optional speed limit and an optional robot limit, validated at load (`fleetmap.New`) and versioned with the map. Invariant: a node or an edge is in at most one area. Enforced by reservation, never by VDA 5050 zone sets (ADR 0007). |
+| D22 | Invariant: an edge's effective speed is the lower non-zero of its own `maxSpeed` and its area's, baked into the map at load; it is what the VDA 5050 order carries, so no robot-side change is needed (ADR 0007). |
+| D23 | Invariant: an element of a closing area is reserved only by a robot inside it (it holds an element of the area, or is one of its insiders). Invariant: an area holds at most its robot limit, except a robot found standing in it (`FleetMap.Occupy`): once that many robots hold an element of it, the next robot reserves none. One admission rule answers both and `FleetMap.Reserve` enforces it; the advisory window, route planning and target selection consult the same answer, so a refused robot waits outside the area (for the first robot inside by key, or for `area:<areaId>`, which is not a robot and closes no wait-for cycle) and is never routed or parked into it: no parking node and no charger inside a closing area is a target. The closing areas are runtime state, never persisted with the reservations (ADR 0007 decision 5); the closure rows (`area_closures`, ADR 0008) tell them to the fleet map at the start of every unit of work. |
+| D24 | An area closure is identified by its area: one per fleet and area, status `OPEN`, `CLEARING` or `CLOSED`. Re-closing an open area replaces the closure id; there are no history rows and no purge policy (ADR 0008 decision 1). A request with the current closure id is a no-op; with another id while `CLEARING` or `CLOSED` it is refused (`ErrAlreadyClosing`); an id another area's closure holds, or the id of the area's own reopened closure, is refused too. |
+| D25 | A closure goes `CLEARING` to `CLOSED` only when no robot is inside the area, and back to `CLEARING` when one is inside again; entering `CLEARING` publishes nothing by itself. Reopening a `CLEARING` or `CLOSED` area is by command and a no-op on an `OPEN` one (ADR 0008 decisions 2 to 5). |
+| D26 | A `CLEARING` area whose clearing period (the request, or the last revert) is older than `AREA_CLEARANCE_TIMEOUT_SECONDS` (default 60, at least 1) raises one stall fact per `CLEARING` period naming the robots inside; software does not make a `HELD` or `STOPPED` robot leave (ADR 0008 decision 6). The closure rows are loaded and saved in the fleet unit of work, in the transaction of the outbox append (decision 8). |
+| D27 | The tick, after its schedule, closes a `CLEARING` area nobody is inside, stalls one past the timeout and reverts a `CLOSED` one a robot is inside again, in area-id order and at most once per closure per tick. A closing area is drained: robots inside leave, a parking or charger of it is left for one outside, a queued leg touching it waits `QUEUED`, a new leg into it is refused. Reopening an area runs the schedule in the same unit (ADR 0008 decision 10). |
 
 ## Assumptions
 

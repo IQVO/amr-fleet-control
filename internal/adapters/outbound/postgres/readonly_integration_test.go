@@ -14,6 +14,8 @@ import (
 	"github.com/IQVO/amr-fleet-control/internal/application/outbox"
 	"github.com/IQVO/amr-fleet-control/internal/application/ports"
 	"github.com/IQVO/amr-fleet-control/internal/domain/capacity"
+	"github.com/IQVO/amr-fleet-control/internal/domain/closure"
+	"github.com/IQVO/amr-fleet-control/internal/domain/fleetmap"
 	"github.com/IQVO/amr-fleet-control/internal/domain/mission"
 	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
 	"github.com/IQVO/amr-fleet-control/internal/testing/pgtest"
@@ -115,6 +117,8 @@ func refuseTheOtherRepositoryWrites(t *testing.T, ctx context.Context, rw, ro *p
 	t.Helper()
 	rec := fleetrow.Record{MapVersion: "v1", Capacity: capacity.Snapshot{RobotsTotal: 1, At: t0}, HasCapacity: true}
 	assertReadOnlyRefusal(t, "Fleets.Save outside a unit", postgres.NewFleets(ro).Save(ctx, "AMR1", rec))
+	assertReadOnlyRefusal(t, "Closures.Save outside a unit", postgres.NewClosures(ro).Save(ctx, closure.State{FleetID: "AMR1", AreaID: "HALL",
+		ClosureID: "cl-1", Status: closure.StatusClearing, Reason: "maintenance", MapVersion: "v1", HandoffPointIDs: []string{}, RequestedAt: t0}))
 	stored, err := postgres.NewMissions(rw).Get(ctx, "leg-1")
 	if err != nil {
 		t.Fatal(err)
@@ -141,6 +145,9 @@ func refuseTheOtherRepositoryWrites(t *testing.T, ctx context.Context, rw, ro *p
 // Purge changed no row.
 func assertTheOtherRepositoryWritesLeftNothing(t *testing.T, ctx context.Context, rw *postgres.Pool) {
 	t.Helper()
+	if rows, err := postgres.NewClosures(rw).List(ctx, "AMR1"); err != nil || len(rows) != 0 {
+		t.Fatalf("closures after the refused Closures.Save = %v %v, want none", rows, err)
+	}
 	if _, ok, err := postgres.NewFleets(rw).Get(ctx, "AMR1"); ok || err != nil {
 		t.Fatalf("fleet AMR1 after the refused Fleets.Save: stored=%v %v, want no row", ok, err)
 	}
@@ -157,6 +164,25 @@ func assertTheOtherRepositoryWritesLeftNothing(t *testing.T, ctx context.Context
 	}
 	if _, ok, err := idem.Lookup(ctx, "k1", t0.Add(-24*time.Hour)); !ok || err != nil {
 		t.Fatalf("k1 after the refused Purge: stored=%v %v, want the row kept", ok, err)
+	}
+}
+
+// Reservations.Get reads the fleet row through the read-only pool (a read, so nothing to refuse): the
+// row cmd/api saved comes back whole, and an unknown fleet is no row, not an error.
+func TestReservationsReadsTheFleetRowThroughTheReadOnlyPool(t *testing.T) {
+	ctx := context.Background()
+	rw, ro := readOnlyPools(t)
+	rec := fleetrow.Record{MapVersion: "v1", Reservations: fleetmap.State{Nodes: map[string]string{"P1": "EMU/R1"}},
+		Capacity: capacity.Snapshot{RobotsTotal: 1, At: t0}, HasCapacity: true}
+	if err := postgres.NewFleets(rw).Save(ctx, "AMR1", rec); err != nil {
+		t.Fatal(err)
+	}
+	got, found, err := postgres.NewReservations(ro).Get(ctx, "AMR1")
+	if err != nil || !found || got.MapVersion != "v1" || got.Reservations.Nodes["P1"] != "EMU/R1" || !got.HasCapacity || got.Capacity.RobotsTotal != 1 {
+		t.Fatalf("Get through the read-only pool = %+v %v %v, want the saved row", got, found, err)
+	}
+	if got, found, err := postgres.NewReservations(ro).Get(ctx, "AMR9"); err != nil || found || got.MapVersion != "" || got.HasCapacity {
+		t.Fatalf("an unknown fleet through the read-only pool = %+v %v %v, want no row", got, found, err)
 	}
 }
 

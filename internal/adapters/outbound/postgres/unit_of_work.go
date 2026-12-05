@@ -106,10 +106,11 @@ func queryRow(ctx context.Context, pool *pgxpool.Pool, sql string, args []any, d
 	return inTx(ctx, pool, func(q querier) error { return q.QueryRow(ctx, sql, args...).Scan(dest...) })
 }
 
-// query runs a multi-row query like exec and hands every row to each, inside the transaction.
-func query(ctx context.Context, pool *pgxpool.Pool, sql string, each func(pgx.Rows) error) error {
+// query runs a multi-row query like exec and hands every row to each, inside the transaction. args bind its
+// placeholders.
+func query(ctx context.Context, pool *pgxpool.Pool, sql string, each func(pgx.Rows) error, args ...any) error {
 	return inTx(ctx, pool, func(q querier) error {
-		rows, err := q.Query(ctx, sql)
+		rows, err := q.Query(ctx, sql, args...)
 		if err != nil {
 			return err
 		}

@@ -20,7 +20,7 @@ func carrySteps(sc *godog.ScenarioContext, w *world) {
 	sc.Step(`^requesting container "(\w+)" from "([^"]+)" to "([^"]+)" is refused with "([a-z-]+)"$`,
 		func(container, from, to, code string) error {
 			_, err := w.svc.RequestLeg(context.Background(), usecases.LegRequest{FleetID: "AMR1", ContainerID: container, From: from, To: to})
-			if want := map[string]error{"container-busy": usecases.ErrContainerBusy}[code]; want == nil || !errors.Is(err, want) {
+			if want := map[string]error{"container-busy": usecases.ErrContainerBusy, "area-closed": usecases.ErrAreaClosed}[code]; want == nil || !errors.Is(err, want) {
 				return fmt.Errorf("request of %s = %v, want %s", container, err, code)
 			}
 			return nil

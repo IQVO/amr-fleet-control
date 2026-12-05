@@ -58,6 +58,40 @@ const sidebar: SidebarsConfig = {
     },
     {
       type: "category",
+      label: "closures",
+      link: {
+        type: "doc",
+        id: "api-reference/rest/closures",
+      },
+      items: [
+        {
+          type: "doc",
+          id: "api-reference/rest/request-area-closure",
+          label: "Close an area to traffic",
+          className: "api-method post",
+        },
+        {
+          type: "doc",
+          id: "api-reference/rest/list-area-closures",
+          label: "List the closures of the fleet",
+          className: "api-method get",
+        },
+        {
+          type: "doc",
+          id: "api-reference/rest/get-area-closure",
+          label: "Read an area closure",
+          className: "api-method get",
+        },
+        {
+          type: "doc",
+          id: "api-reference/rest/reopen-area-closure",
+          label: "Reopen a closed area",
+          className: "api-method post",
+        },
+      ],
+    },
+    {
+      type: "category",
       label: "health",
       link: {
         type: "doc",

@@ -22,7 +22,7 @@ Create `amr-fleet-control`, Generic, CloudEvents segment `wes`, repository `IQVO
 
 | Neighbour | Relationship | Edge |
 | --- | --- | --- |
-| material-flow-control | Customer/Supplier, amr-fleet-control supplies the subsystem-controller interface (relationship 4), the same shape as asrs-control's | REST: request a leg, cancel a leg, read a leg, the fleet and a robot. Kafka: the seven facts of ADR 0003 |
+| material-flow-control | Customer/Supplier, amr-fleet-control supplies the subsystem-controller interface (relationship 4), the same shape as asrs-control's | REST: request a leg, cancel a leg, read a leg, the fleet and a robot. Kafka: the facts of ADR 0003 (seven, and the four traffic-area facts its amendment adds) |
 | robots (emulated by IQVO/equipment-emulator) | Conformist to VDA 5050 v3.0.0 (relationship 6) | MQTT `vda5050/v3/<manufacturer>/<serialNumber>/<topic>` (ADR 0002) |
 | exception-management | Conformist on their side (relationship 8) | consumes `DeadlockDetected` and `LegFailed` reason `ROBOT_BLOCKED` |
 | facility-layout | Conformist through an ACL (relationship 3) | deferred: no travel-graph event and no coordinates exist yet (ADR 0002 decision 6) |

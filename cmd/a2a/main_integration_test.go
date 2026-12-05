@@ -9,6 +9,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -203,7 +205,7 @@ func servedCard(t *testing.T, base string) *a2a.AgentCard {
 func exerciseEverySkill(t *testing.T, base string) {
 	t.Helper()
 	card := servedCard(t, base)
-	if len(card.SupportedInterfaces) != 1 || card.SupportedInterfaces[0].URL != base+"/a2a" || len(card.Skills) != 4 {
+	if len(card.SupportedInterfaces) != 1 || card.SupportedInterfaces[0].URL != base+"/a2a" || len(card.Skills) != 6 {
 		t.Fatalf("served card = %+v", card)
 	}
 	client, err := a2aclient.NewFromCard(context.Background(), card)
@@ -282,5 +284,80 @@ func assertTheProblems(t *testing.T, client *a2aclient.Client) {
 		if p["code"] != c.code {
 			t.Errorf("%s %v = %v, want %s", c.skill, c.args, p, c.code)
 		}
+	}
+}
+
+// areasMap is a floor with two traffic areas of the seed row's version (config/map.example.yaml carries
+// none, by the deploy-safety rule): DOCK over P1-P2, AISLE over A.
+const areasMap = `fleetId: AMR1
+mapId: S1
+version: "2026-11-20.1"
+nodes:
+  - {id: P1, x: 0, y: 0, kind: PARKING}
+  - {id: P2, x: 2, y: 0, kind: PARKING}
+  - {id: A, x: 1, y: 2, kind: WAYPOINT}
+  - {id: ST1, x: 1, y: 4, kind: STATION, handoffPoint: ST1}
+edges:
+  - {id: P1-A, a: P1, b: A}
+  - {id: P2-A, a: P2, b: A}
+  - {id: A-ST1, a: A, b: ST1}
+areas:
+  - {id: DOCK, kind: ROBOT_ONLY, nodes: [P1, P2], maxSpeed: 0.5, maxRobots: 2}
+  - {id: AISLE, kind: SHARED, nodes: [A]}
+`
+
+// get_fleet lists the map's areas with the robots inside them from the REAL fleet row, through the
+// read-only pool, and the binary still writes nothing.
+func TestTheA2ABinaryListsTheAreasFromTheFleetRowAndWritesNothing(t *testing.T) {
+	url := pgtest.URL(t)
+	seed(t, url) // the row: version 2026-11-20.1, reservations {P1: EMU/R1}; robot R1 at P1
+	before := fingerprints(t, url)
+	path := filepath.Join(t.TempDir(), "areas-map.yaml")
+	if err := os.WriteFile(path, []byte(areasMap), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	addr := freeAddr(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- run(ctx, io.Discard, env(map[string]string{"A2A_ADDR": addr, "DATABASE_URL": url, "AMR_MAP_FILE": path,
+			"A2A_AGENT_URL": "http://" + addr + "/a2a"}))
+	}()
+	waitHealthy(t, "http://"+addr)
+	client, err := a2aclient.NewFromCard(context.Background(), servedCard(t, "http://"+addr))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := data(t, askSkill(t, client, "get_fleet", map[string]any{"fleetId": "AMR1"}), "fleet")
+	assertTheAreas(t, f["areas"].([]any))
+	if after := fingerprints(t, url); !maps(before, after) {
+		t.Fatalf("the A2A binary changed the database:\nbefore %v\nafter  %v", before, after)
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("run after SIGTERM-equivalent = %v", err)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("run did not return within 15 s of the context ending")
+	}
+}
+
+// assertTheAreas pins get_fleet's areas over the areas map and the seeded row: AISLE (shared, no
+// limit, nobody inside) then DOCK (robot-only, 0.5 m/s, 2 robots, EMU/R1 inside through P1).
+func assertTheAreas(t *testing.T, areas []any) {
+	t.Helper()
+	if len(areas) != 2 {
+		t.Fatalf("areas = %v, want AISLE then DOCK", areas)
+	}
+	aisle, dock := areas[0].(map[string]any), areas[1].(map[string]any)
+	if inside, _ := aisle["robotsInside"].([]any); aisle["areaId"] != "AISLE" || aisle["kind"] != "SHARED" ||
+		aisle["maxSpeed"] != nil || aisle["maxRobots"] != nil || inside == nil || len(inside) != 0 {
+		t.Fatalf("AISLE = %v", aisle)
+	}
+	if inside, _ := dock["robotsInside"].([]any); dock["areaId"] != "DOCK" || dock["kind"] != "ROBOT_ONLY" ||
+		dock["maxSpeed"] != 0.5 || dock["maxRobots"] != 2.0 || len(inside) != 1 || inside[0] != "EMU/R1" {
+		t.Fatalf("DOCK = %v", dock)
 	}
 }

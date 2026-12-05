@@ -25,7 +25,7 @@ func assertReadOnlyL1Tools(t *testing.T, s *sdk.ClientSession) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]bool{"get_fleet": true, "list_open_legs": true, "get_leg": true, "get_robot": true}
+	want := map[string]bool{"get_fleet": true, "list_open_legs": true, "get_leg": true, "get_robot": true, "get_area_closure": true, "list_area_closures": true}
 	if len(tools.Tools) != len(want) {
 		t.Fatalf("tools = %d, want %d", len(tools.Tools), len(want))
 	}

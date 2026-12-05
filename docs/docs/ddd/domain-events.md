@@ -2,13 +2,13 @@
 id: domain-events
 title: Domain events
 sidebar_label: Domain events
-description: "The seven published events: type, entity, subject, every data field with its rule, and when each is raised."
+description: "The eleven published events: type, entity, subject, every data field with its rule, and when each is raised."
 ---
 
 # Domain events
 
 The domain raises plain Go values (`internal/domain/mission/events.go`, `robot.RobotStateChanged`,
-`capacity.FleetCapacityChanged`, `fleetmap.DeadlockDetected`); `internal/adapters/outbound/events` encodes each one
+`capacity.FleetCapacityChanged`, `fleetmap.DeadlockDetected`, `internal/domain/closure/events.go`); `internal/adapters/outbound/events` encodes each one
 as a CloudEvent written to the outbox for both topics in the same transaction. The field rules below are
 `apis/asyncapi.yaml`'s; every required string id has `minLength: 1` (no empty id is contract-valid).
 Examples: [events](/docs/api-reference/events).
@@ -95,7 +95,7 @@ Examples: [events](/docs/api-reference/events).
 | `connection` | string | yes | one of `ONLINE`, `OFFLINE`, `CONNECTION_BROKEN` |
 | `battery_percent` | number | yes | minimum 0; maximum 100 |
 | `charging` | boolean | yes |  |
-| `error_types` | array of string | yes |  |
+| `error_types` | array of string | yes | the robot's active error types, once each; the safety types `SAFETY_FIELD_VIOLATION` and `EMERGENCY_STOP` travel here too |
 | `changed_at` | string | yes | date-time |
 | `robot_timestamp` | string | no | date-time; The VDA 5050 header timestamp of the robot state the fact came from (the emulator's simulated time); absent when no robot state carried it. |
 
@@ -128,3 +128,63 @@ Examples: [events](/docs/api-reference/events).
 | `robots` | array of robot objects | yes | minItems 2 |
 | `node_ids` | array of string (minLength 1) | yes | minItems 2; node_ids[i] is the node robots[i] waits for. |
 | `detected_at` | string | yes | date-time |
+
+## TrafficAreaClosed
+
+- **Type** `com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClosed`; entity `trafficarea`; subject and Kafka key the area id.
+- **Raised** A CLEARING area has no robot inside any more and becomes CLOSED (ADR 0008 decision 3).
+
+| Field | Type | Required | Rule |
+| --- | --- | --- | --- |
+| `fleet_id` | string | yes | minLength 1 |
+| `area_id` | string | yes | minLength 1 |
+| `closure_id` | string | yes | minLength 1 |
+| `map_version` | string | yes | minLength 1 |
+| `handoff_point_ids` | array of string (minLength 1) | yes | the handoff points inside the area; `[]` when none, never null |
+| `closed_at` | string | yes | date-time |
+
+## TrafficAreaClosureReverted
+
+- **Type** `com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClosureReverted`; entity `trafficarea`; subject and Kafka key the area id.
+- **Raised** A CLOSED area has a robot inside again and goes back to CLEARING (ADR 0008 decision 4).
+
+| Field | Type | Required | Rule |
+| --- | --- | --- | --- |
+| `fleet_id` | string | yes | minLength 1 |
+| `area_id` | string | yes | minLength 1 |
+| `closure_id` | string | yes | minLength 1 |
+| `map_version` | string | yes | minLength 1 |
+| `handoff_point_ids` | array of string (minLength 1) | yes | the handoff points inside the area; `[]` when none, never null |
+| `robots_inside` | array of robot objects | yes | the robots in the area when the fact was raised; `[]` when none |
+| `reverted_at` | string | yes | date-time |
+
+## TrafficAreaReopened
+
+- **Type** `com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaReopened`; entity `trafficarea`; subject and Kafka key the area id.
+- **Raised** A CLEARING or CLOSED area is reopened by command and becomes OPEN; reopening an OPEN area raises nothing (ADR 0008 decision 5).
+
+| Field | Type | Required | Rule |
+| --- | --- | --- | --- |
+| `fleet_id` | string | yes | minLength 1 |
+| `area_id` | string | yes | minLength 1 |
+| `closure_id` | string | yes | minLength 1 |
+| `map_version` | string | yes | minLength 1 |
+| `handoff_point_ids` | array of string (minLength 1) | yes | the handoff points inside the area; `[]` when none, never null |
+| `reopened_at` | string | yes | date-time |
+
+## TrafficAreaClearanceStalled
+
+- **Type** `com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClearanceStalled`; entity `trafficarea`; subject and Kafka key the area id.
+- **Raised** A CLEARING area still holds robots after the clearance timeout; once per CLEARING period (ADR 0008 decision 6).
+
+| Field | Type | Required | Rule |
+| --- | --- | --- | --- |
+| `fleet_id` | string | yes | minLength 1 |
+| `area_id` | string | yes | minLength 1 |
+| `closure_id` | string | yes | minLength 1 |
+| `map_version` | string | yes | minLength 1 |
+| `handoff_point_ids` | array of string (minLength 1) | yes | the handoff points inside the area; `[]` when none, never null |
+| `robots_inside` | array of robot objects | yes | the robots in the area when the fact was raised; `[]` when none |
+| `stalled_at` | string | yes | date-time |
+
+No use case raises these four yet: the encoder and the contract are ready, the driving use cases are a later change.

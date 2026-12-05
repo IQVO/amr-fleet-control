@@ -28,7 +28,7 @@ func TestQueries(t *testing.T) {
 
 func checkReaderAndOtherFleets(t *testing.T, h *harness, v usecases.LegView) {
 	t.Helper()
-	ro, err := usecases.NewReader(h.m, usecases.DefaultConfig(), h.robots, h.missions, h.clock)
+	ro, err := usecases.NewReader(h.m, usecases.DefaultConfig(), h.robots, h.missions, h.fleets, h.closures, h.clock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,8 +41,15 @@ func checkReaderAndOtherFleets(t *testing.T, h *harness, v usecases.LegView) {
 	if err := ro.Tick(ctx); !errors.Is(err, usecases.ErrReadOnly) {
 		t.Fatalf("a tick through the reader = %v", err)
 	}
-	if _, err := usecases.NewReader(nil, usecases.DefaultConfig(), h.robots, h.missions, h.clock); !errors.Is(err, usecases.ErrInvalidConfig) {
+	if _, err := usecases.NewReader(nil, usecases.DefaultConfig(), h.robots, h.missions, h.fleets, h.closures, h.clock); !errors.Is(err, usecases.ErrInvalidConfig) {
 		t.Fatalf("a reader without a map = %v", err)
+	}
+	if _, err := usecases.NewReader(h.m, usecases.DefaultConfig(), h.robots, h.missions, nil, h.closures, h.clock); !errors.Is(err, usecases.ErrInvalidConfig) {
+		t.Fatalf("a reader without the fleet row = %v", err)
+	}
+	if _, err := usecases.NewReader(h.m, usecases.DefaultConfig(), h.robots, h.missions, h.fleets, nil, h.clock); !errors.Is(err, usecases.ErrInvalidConfig) ||
+		err.Error() != "invalid configuration: a reader needs the map, the robots, the missions, the fleet row, the closure reader and a clock" {
+		t.Fatalf("a reader without the closure reader = %v", err)
 	}
 	for _, call := range []func() error{
 		func() error { _, err := h.svc.Fleet(ctx, "AMR9"); return err },

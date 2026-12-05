@@ -1,6 +1,7 @@
 // Package fleetmap is the VDA 5050 node-and-edge map of one fleet, one version per process
 // (ADR 0002), and the FleetMap aggregate that reserves its nodes and edges: a node or edge in a
-// released base is reserved by exactly one robot (responsibility 2).
+// released base is reserved by exactly one robot (responsibility 2). Traffic areas are map data
+// (ADR 0007, area.go).
 package fleetmap
 
 import (
@@ -35,7 +36,8 @@ type Node struct {
 	HandoffPoint string
 }
 
-// Edge is one undirected corridor between two nodes; MaxSpeed 0 means no limit (m/s).
+// Edge is one undirected corridor between two nodes; MaxSpeed 0 means no limit (m/s). Inside a
+// speed-limited area it is the lower non-zero of the edge's own limit and the area's (ADR 0007).
 type Edge struct {
 	ID       string
 	A, B     string
@@ -47,6 +49,7 @@ type Spec struct {
 	FleetID, MapID, Version string
 	Nodes                   []Node
 	Edges                   []Edge
+	Areas                   []AreaSpec
 }
 
 type link struct {
@@ -62,6 +65,8 @@ type Map struct {
 	adj                     map[string][]link
 	handoffs                map[string]string
 	pairs                   map[[2]string]string
+	areas                   map[string]Area
+	nodeArea, edgeArea      map[string]string
 }
 
 // New validates s and builds the map.
@@ -73,7 +78,8 @@ func New(s Spec) (*Map, error) {
 		return nil, fmt.Errorf("%w: the map has no node", ErrInvalidMap)
 	}
 	m := &Map{fleetID: s.FleetID, mapID: s.MapID, version: s.Version, nodes: map[string]Node{},
-		edges: map[string]Edge{}, adj: map[string][]link{}, handoffs: map[string]string{}, pairs: map[[2]string]string{}}
+		edges: map[string]Edge{}, adj: map[string][]link{}, handoffs: map[string]string{}, pairs: map[[2]string]string{},
+		areas: map[string]Area{}, nodeArea: map[string]string{}, edgeArea: map[string]string{}}
 	for _, n := range s.Nodes {
 		if err := m.addNode(n); err != nil {
 			return nil, err
@@ -90,6 +96,9 @@ func New(s Spec) (*Map, error) {
 	}
 	if bad, start, found := m.unreachable(); found {
 		return nil, fmt.Errorf("%w: node %s is not reachable from %s", ErrInvalidMap, bad, start)
+	}
+	if err := m.addAreas(s.Areas); err != nil {
+		return nil, err
 	}
 	return m, nil
 }

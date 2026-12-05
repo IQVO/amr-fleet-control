@@ -18,17 +18,19 @@ type Fleets struct{ pool *pgxpool.Pool }
 func NewFleets(pool *pgxpool.Pool) *Fleets { return &Fleets{pool: pool} }
 
 func (r *Fleets) Lock(ctx context.Context, fleetID string) (fleetrow.Record, bool, error) {
-	return r.read(ctx, fleetID, " FOR UPDATE")
+	return readFleet(ctx, r.pool, fleetID, " FOR UPDATE")
 }
 
 func (r *Fleets) Get(ctx context.Context, fleetID string) (fleetrow.Record, bool, error) {
-	return r.read(ctx, fleetID, "")
+	return readFleet(ctx, r.pool, fleetID, "")
 }
 
-func (r *Fleets) read(ctx context.Context, fleetID, lock string) (fleetrow.Record, bool, error) {
+// readFleet reads the fleet row through pool; false = no row yet. lock is the statement's lock suffix:
+// " FOR UPDATE" for the unit of work's Lock, "" for the lock-free Get of Fleets and Reservations.
+func readFleet(ctx context.Context, pool *pgxpool.Pool, fleetID, lock string) (fleetrow.Record, bool, error) {
 	var rec fleetrow.Record
 	var res, cpt []byte
-	err := queryRow(ctx, r.pool, `SELECT map_version, reservations, capacity FROM fleets WHERE fleet_id = $1`+lock,
+	err := queryRow(ctx, pool, `SELECT map_version, reservations, capacity FROM fleets WHERE fleet_id = $1`+lock,
 		[]any{fleetID}, &rec.MapVersion, &res, &cpt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return fleetrow.Record{}, false, nil

@@ -1,8 +1,9 @@
 // Command a2a is amr-fleet-control's read-only A2A agent (JSON-RPC, :8093). It reads
 // Postgres through the same queries as the REST API and the MCP server and never dials Kafka or MQTT.
 //
-// READ-ONLY (ADR 0006): only usecases.NewReader over the Postgres robots and missions is wired - no
-// unit of work, fleet lock, outbox, idempotency store, Kafka writer, MQTT link or relay - so this
+// READ-ONLY (ADR 0006): only usecases.NewReader over the Postgres robots, missions and the fleet row's
+// reservations (postgres.NewReservations: Get only, no lock) is wired - no unit of work, fleet lock,
+// outbox, idempotency store, Kafka writer, MQTT link or relay - so this
 // binary has no seam to write through (internal/architecture/agent_readonly_fitness_test.go). There
 // is NO auth of any kind (fleet rule): access control is the in-cluster ClusterIP boundary.
 //
@@ -130,7 +131,8 @@ type readSide struct {
 }
 
 // buildReads loads the map, runs the idempotent migrations (this binary may boot before cmd/api) and wires
-// usecases.NewReader over the Postgres robots and missions. READ-ONLY wiring: nothing that writes is built.
+// usecases.NewReader over the Postgres robots, missions and the fleet row's reservations (Get only, no
+// lock). READ-ONLY wiring: nothing that writes is built.
 func buildReads(ctx context.Context, cfg bootConfig) (readSide, error) {
 	m, err := mapfile.LoadMap(cfg.mapFile)
 	if err != nil {
@@ -143,7 +145,8 @@ func buildReads(ctx context.Context, cfg bootConfig) (readSide, error) {
 	if err != nil {
 		return readSide{}, fmt.Errorf("postgres: %w", err)
 	}
-	reads, err := usecases.NewReader(m, usecases.DefaultConfig(), postgres.NewRobots(pool), postgres.NewMissions(pool), system.Clock{})
+	reads, err := usecases.NewReader(m, usecases.DefaultConfig(), postgres.NewRobots(pool), postgres.NewMissions(pool),
+		postgres.NewReservations(pool), postgres.NewClosureReader(pool), system.Clock{})
 	if err != nil {
 		pool.Close()
 		return readSide{}, err

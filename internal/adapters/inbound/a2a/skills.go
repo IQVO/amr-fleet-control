@@ -37,6 +37,7 @@ type args struct {
 	LegID        string `json:"legId,omitempty"`
 	Manufacturer string `json:"manufacturer,omitempty"`
 	SerialNumber string `json:"serialNumber,omitempty"`
+	ClosureID    string `json:"closureId,omitempty"`
 }
 
 func answer(ctx context.Context, deps Deps, ec *a2asrv.ExecutorContext) a2a.Event {
@@ -98,7 +99,7 @@ func run(ctx context.Context, d Deps, req skillRequest) (map[string]any, string,
 	case skillGetRobot:
 		return getRobot(ctx, d, a)
 	default:
-		return nil, "", problemUnknownSkill(req.Skill)
+		return runClosure(ctx, d, req.Skill, a)
 	}
 }
 
@@ -119,7 +120,7 @@ func spanSkill(id string) string {
 // offered reports whether the card lists skill id.
 func offered(id string) bool {
 	switch id {
-	case skillGetFleet, skillListOpenLegs, skillGetLeg, skillGetRobot:
+	case skillGetFleet, skillListOpenLegs, skillGetLeg, skillGetRobot, skillGetAreaClosure, skillListAreaClosures:
 		return true
 	default:
 		return false
@@ -197,9 +198,14 @@ func legDTO(v usecases.LegView) map[string]any {
 }
 
 func robotDTO(v usecases.RobotView) map[string]any {
-	return map[string]any{"robot": v.ID.Key(), "connection": v.Connection, "state": v.State, "batteryPercent": v.Battery,
+	out := map[string]any{"robot": v.ID.Key(), "connection": v.Connection, "state": v.State, "batteryPercent": v.Battery,
 		"charging": v.Charging, "available": v.Available, "nodeId": v.Node, "missionId": v.MissionID, "errorTypes": v.ErrorTypes,
 		"lastSeenAt": stamp(v.LastSeenAt)}
+	if w := v.WaitingForArea; w != nil {
+		out["waitingForArea"] = map[string]any{"areaId": w.AreaID, "nodeId": w.NodeID, "since": stamp(w.Since), "closureId": w.ClosureID,
+			"closureStatus": w.ClosureStatus}
+	}
+	return out
 }
 
 func fleetDTO(v usecases.FleetView) map[string]any {
@@ -207,9 +213,21 @@ func fleetDTO(v usecases.FleetView) map[string]any {
 	for _, r := range v.Robots {
 		robots = append(robots, robotDTO(r))
 	}
+	areas := make([]map[string]any, 0, len(v.Areas))
+	for _, a := range v.Areas {
+		inside := make([]string, 0, len(a.RobotsInside))
+		for _, id := range a.RobotsInside {
+			inside = append(inside, id.Key())
+		}
+		area := map[string]any{"areaId": a.AreaID, "kind": a.Kind, "maxSpeed": a.MaxSpeed, "maxRobots": a.MaxRobots, "robotsInside": inside}
+		if a.Closure != nil {
+			area["closure"] = closureDTO(*a.Closure)
+		}
+		areas = append(areas, area)
+	}
 	c := v.Capacity
 	return map[string]any{"fleetId": v.FleetID, "mapId": v.MapID, "mapVersion": v.MapVersion, "handoffPoints": v.HandoffPoints,
-		"robots": robots, "capacity": map[string]any{"robotsTotal": c.RobotsTotal, "robotsOnline": c.RobotsOnline,
+		"robots": robots, "areas": areas, "capacity": map[string]any{"robotsTotal": c.RobotsTotal, "robotsOnline": c.RobotsOnline,
 			"robotsAvailable": c.RobotsAvailable, "robotsCharging": c.RobotsCharging, "robotsHeld": c.RobotsHeld,
 			"legsQueued": c.LegsQueued, "legsActive": c.LegsActive}}
 }

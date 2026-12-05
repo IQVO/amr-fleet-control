@@ -2,7 +2,7 @@
 id: tools
 title: MCP tools and A2A skills
 sidebar_label: MCP and A2A
-description: "The read-only MCP server (four tools, one resource, one prompt) and the A2A agent (four skills, the Agent Card), authority L1, with example calls."
+description: "The read-only MCP server (six tools, one resource, one prompt) and the A2A agent (six skills, the Agent Card), authority L1, with example calls."
 ---
 
 # MCP tools and A2A skills
@@ -10,7 +10,7 @@ description: "The read-only MCP server (four tools, one resource, one prompt) an
 Both surfaces are READ-ONLY, every tool and skill at authority **L1**
 ([ADR 0006](/docs/adr/0006-read-only-mcp-and-a2a-surfaces)). They read Postgres through `usecases.NewReader` on a
 read-only pool, never dial Kafka or MQTT, and carry no authentication (fleet rule; access control is the in-cluster
-boundary). Neither can request or cancel a leg: that is material-flow-control's REST call.
+boundary). Neither can request or cancel a leg or close or reopen an area: those are material-flow-control's REST calls.
 
 | Surface | Binary, port | Paths | Kong path |
 | --- | --- | --- | --- |
@@ -31,12 +31,14 @@ registry the warehouse-docs agent catalogue reads). Inputs are camelCase; unknow
 
 | Tool | Arguments | Answer |
 | --- | --- | --- |
-| `get_fleet` | `fleetId` | `fleetId`, `mapId`, `mapVersion`, `handoffPoints`, `robots[]` (each as `get_robot`, factsheet included when known; the REST fleet view omits it), `capacity` (`robotsTotal`, `robotsOnline`, `robotsAvailable`, `robotsCharging`, `robotsHeld`, `legsQueued`, `legsActive`) |
+| `get_fleet` | `fleetId` | `fleetId`, `mapId`, `mapVersion`, `handoffPoints`, `robots[]` (each as `get_robot`, factsheet included when known; the REST fleet view omits it), `areas[]` (`areaId`, `kind`, `maxSpeed`, `maxRobots`, `robotsInside` as robot keys, `closure` while the area is `CLEARING` or `CLOSED` and absent otherwise; a limit the map does not set is `null`), `capacity` (`robotsTotal`, `robotsOnline`, `robotsAvailable`, `robotsCharging`, `robotsHeld`, `legsQueued`, `legsActive`) |
 | `list_open_legs` | `fleetId` | `legs[]`: the QUEUED, ASSIGNED, PICKED_UP and CANCEL_REQUESTED legs in acceptance order, each as `get_leg` |
 | `get_leg` | `fleetId`, `legId` | `legId`, `fleetId`, `containerId`, `from`, `to`, `status`, `mapVersion`, `acceptedAt`; when set: `reference`, `robot` (`<manufacturer>/<serialNumber>`), `reason`, `robotError`, `assignedAt`, `pickedUpAt`, `endedAt` |
 | `get_robot` | `fleetId`, `manufacturer`, `serialNumber` | `robot`, `connection`, `state`, `batteryPercent`, `charging`, `available`, `errorTypes`, `lastSeenAt`; when set: `nodeId`, `missionId`, `factsheet` (`seriesName`, `maxSpeed`, `maxLoadMass`) |
+| `get_area_closure` | `fleetId`, `closureId` | `closureId`, `areaId`, `status` (`OPEN`, `CLEARING`, `CLOSED`), `reason`, `requestedAt`, `clearedAt` (`null` when none), `stalled`, `robotsInside` (robot keys: the robots holding an element of the area or standing in it) |
+| `list_area_closures` | `fleetId` | `closures[]`: every closure of the fleet in area id order, each as `get_area_closure`; `[]` when there are none |
 
-A failed call is a tool error whose text starts with the slug: `fleet-not-found`, `leg-not-found`, `robot-not-found`
+A failed call is a tool error whose text starts with the slug: `fleet-not-found`, `leg-not-found`, `robot-not-found`, `closure-not-found`
 (a robot appears with its first report, so a later read may find it), `validation-failed` (an empty `manufacturer` or
 `serialNumber`), `internal-error` (no cause, DSN or SQL reaches the caller).
 
@@ -74,6 +76,8 @@ requirements, provider `IQVO`. Every skill is tagged `authority:L1`.
 | `list_open_legs` | `fleetId` | `{"legs": [...]}` |
 | `get_leg` | `fleetId`, `legId` | `{"leg": ...}` (the MCP `get_leg` keys; `reason` and `robotError` always present) |
 | `get_robot` | `fleetId`, `manufacturer`, `serialNumber` | `{"robot": ...}` (the MCP `get_robot` keys without the factsheet) |
+| `get_area_closure` | `fleetId`, `closureId` | `{"closure": ...}` (the MCP `get_area_closure` keys) |
+| `list_area_closures` | `fleetId` | `{"closures": [...]}` |
 
 A request is a `message/send` whose FIRST part is a data part (or a text part holding the same JSON):
 `{"skill": "<id>", "arguments": {...}}`, decoded strictly (unknown keys, a trailing document and case-folded keys
@@ -90,7 +94,7 @@ A domain problem travels inside the envelope, never as a JSON-RPC error:
 
 | `problem.code` | `type` | `status` | When |
 | --- | --- | --- | --- |
-| `fleet-not-found`, `leg-not-found`, `robot-not-found` | `not-found` | 404 | the read's typed error (the REST catalogue's slugs) |
+| `fleet-not-found`, `leg-not-found`, `robot-not-found`, `closure-not-found` | `not-found` | 404 | the read's typed error (the REST catalogue's slugs) |
 | `unknown-skill` | `unknown-skill` | 400 | a skill the card does not offer (checked before the arguments) |
 | `invalid-argument` | `invalid-argument` | 400 | bad or missing arguments |
 | `malformed-skill-request` | `malformed-skill-request` | 400 | no parts, a first part that is neither data nor text, invalid JSON, no `skill` |

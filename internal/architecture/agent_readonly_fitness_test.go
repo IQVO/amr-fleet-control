@@ -43,7 +43,7 @@ type agentSurface struct {
 }
 
 // agentReads is the read method set of both Reads seams (*usecases.Service built by NewReader implements it).
-var agentReads = []string{"Fleet", "Leg", "OpenLegs", "Robot"}
+var agentReads = []string{"Closure", "Closures", "Fleet", "Leg", "OpenLegs", "Robot"}
 
 var agentSurfaces = []agentSurface{
 	{"mcp", "../adapters/inbound/mcp", "../../cmd/mcp", agentReads, "/internal/adapters/inbound/a2a"},
@@ -55,9 +55,9 @@ var agentSurfaces = []agentSurface{
 var agentAllowedSelectors = map[string][]string{
 	"ports": {},
 	"usecases": {"NewReader", "DefaultConfig", "Config", "FleetView", "LegView", "RobotView",
-		"ErrFleetNotFound", "ErrLegNotFound", "ErrRobotNotFound"},
+		"ErrFleetNotFound", "ErrLegNotFound", "ErrRobotNotFound", "ClosureView", "ErrClosureNotFound"},
 	// carry (P4-R17 parity): the read pool is NewReadOnlyPool (every transaction READ ONLY); NewPool is cmd/api's.
-	"postgres": {"MigrationsURL", "RunMigrations", "NewReadOnlyPool", "NewRobots", "NewMissions"},
+	"postgres": {"MigrationsURL", "RunMigrations", "NewReadOnlyPool", "NewRobots", "NewMissions", "NewReservations", "NewClosureReader"},
 }
 
 // agentForbiddenImports are import-path fragments no agent source may use, and why.
@@ -258,27 +258,32 @@ func agentFileViolations(t *testing.T, s agentSurface, path string) []string {
 func TestAgentReadOnlySensorBites(t *testing.T) {
 	mcpSurface := agentSurfaces[0]
 	bad := map[string]string{
-		"a write use case":        "package x\nvar _ = usecases.NewService\n",
-		"the serial unit of work": "package x\nvar _ = usecases.NewSerialUnitOfWork\n",
-		"the unit of work":        "package x\nvar _ = postgres.NewUnitOfWork\n",
-		"the fleet lock":          "package x\nvar _ = postgres.NewFleets\n",
-		"the outbox repo":         "package x\nvar _ = postgres.NewOutboxRepo\n",
-		"the idempotency store":   "package x\nvar _ = postgres.NewIdempotencyStore\n",
-		"a port":                  "package x\nvar _ = ports.UnitOfWork\n",
-		"a Kafka import":          "package x\nimport _ \"" + modulePath + "/internal/adapters/outbound/kafka\"\n",
-		"kafka-go":                "package x\nimport _ \"github.com/segmentio/kafka-go\"\n",
-		"the CloudEvents codec":   "package x\nimport _ \"" + modulePath + "/internal/adapters/kafka/cloudevents\"\n",
-		"the outbox relay":        "package x\nimport _ \"" + modulePath + "/internal/adapters/outbound/outbox\"\n",
-		"the event sink":          "package x\nimport _ \"" + modulePath + "/internal/adapters/outbound/events\"\n",
-		"the fleet link":          "package x\nimport _ \"" + modulePath + "/internal/adapters/mqtt\"\n",
-		"the VDA 5050 codec":      "package x\nimport _ \"" + modulePath + "/internal/adapters/vda5050\"\n",
-		"paho":                    "package x\nimport _ \"github.com/eclipse/paho.mqtt.golang\"\n",
-		"an A2A client":           "package x\nimport _ \"github.com/a2aproject/a2a-go/v2/a2aclient\"\n",
-		"a memory double":         "package x\nimport _ \"" + modulePath + "/internal/adapters/outbound/memory\"\n",
-		"the REST adapter":        "package x\nimport _ \"" + modulePath + "/internal/adapters/inbound/http\"\n",
-		"the sibling A2A adapter": "package x\nimport _ \"" + modulePath + "/internal/adapters/inbound/a2a\"\n",
-		"a write method on Reads": "package x\ntype Reads interface{ Fleet(); Leg(); OpenLegs(); Robot(); CancelLeg() }\n",
-		"a missing read method":   "package x\ntype Reads interface{ Fleet() }\n",
+		"a write use case":         "package x\nvar _ = usecases.NewService\n",
+		"the serial unit of work":  "package x\nvar _ = usecases.NewSerialUnitOfWork\n",
+		"the unit of work":         "package x\nvar _ = postgres.NewUnitOfWork\n",
+		"the fleet lock":           "package x\nvar _ = postgres.NewFleets\n",
+		"the outbox repo":          "package x\nvar _ = postgres.NewOutboxRepo\n",
+		"the idempotency store":    "package x\nvar _ = postgres.NewIdempotencyStore\n",
+		"a port":                   "package x\nvar _ = ports.UnitOfWork\n",
+		"a Kafka import":           "package x\nimport _ \"" + modulePath + "/internal/adapters/outbound/kafka\"\n",
+		"kafka-go":                 "package x\nimport _ \"github.com/segmentio/kafka-go\"\n",
+		"the CloudEvents codec":    "package x\nimport _ \"" + modulePath + "/internal/adapters/kafka/cloudevents\"\n",
+		"the outbox relay":         "package x\nimport _ \"" + modulePath + "/internal/adapters/outbound/outbox\"\n",
+		"the event sink":           "package x\nimport _ \"" + modulePath + "/internal/adapters/outbound/events\"\n",
+		"the fleet link":           "package x\nimport _ \"" + modulePath + "/internal/adapters/mqtt\"\n",
+		"the VDA 5050 codec":       "package x\nimport _ \"" + modulePath + "/internal/adapters/vda5050\"\n",
+		"paho":                     "package x\nimport _ \"github.com/eclipse/paho.mqtt.golang\"\n",
+		"an A2A client":            "package x\nimport _ \"github.com/a2aproject/a2a-go/v2/a2aclient\"\n",
+		"a memory double":          "package x\nimport _ \"" + modulePath + "/internal/adapters/outbound/memory\"\n",
+		"the REST adapter":         "package x\nimport _ \"" + modulePath + "/internal/adapters/inbound/http\"\n",
+		"the sibling A2A adapter":  "package x\nimport _ \"" + modulePath + "/internal/adapters/inbound/a2a\"\n",
+		"a write method on Reads":  "package x\ntype Reads interface{ Closure(); Closures(); Fleet(); Leg(); OpenLegs(); Robot(); CancelLeg() }\n",
+		"a missing read method":    "package x\ntype Reads interface{ Fleet() }\n",
+		"a missing closure read":   "package x\ntype Reads interface{ Closures(); Fleet(); Leg(); OpenLegs(); Robot() }\n",
+		"the closure writer":       "package x\nvar _ = postgres.NewClosures\n",
+		"the closure port":         "package x\nvar _ = ports.Closures\n",
+		"the closure reader port":  "package x\nvar _ = ports.ClosureReader\n",
+		"a request write use case": "package x\nvar _ = usecases.RequestClosure\n",
 		// The allowlist resolves a qualifier through the file's imports, so a local alias or a dot import
 		// of a guarded package cannot launder a write seam past it (plan 04 Task 20 review).
 		"an aliased write use case": "package x\nimport uc \"" + modulePath + "/internal/application/usecases\"\nvar _ = uc.NewService\n",
@@ -296,8 +301,9 @@ func TestAgentReadOnlySensorBites(t *testing.T) {
 	}
 	good := "package x\n// usecases.NewService and postgres.NewUnitOfWork are only named in this comment\n" +
 		"import _ \"github.com/modelcontextprotocol/go-sdk/mcp\"\n" +
-		"var _ = usecases.NewReader\nvar _ = postgres.NewRobots\nvar _ = postgres.NewMissions\n" +
-		"type Reads interface{ Robot(); OpenLegs(); Leg(); Fleet() }\n"
+		"var _ = usecases.NewReader\nvar _ = postgres.NewRobots\nvar _ = postgres.NewMissions\nvar _ = postgres.NewReservations\nvar _ = postgres.NewClosureReader\n" +
+		"var _ = usecases.ClosureView{}\nvar _ = usecases.ErrClosureNotFound\n" +
+		"type Reads interface{ Robot(); OpenLegs(); Leg(); Fleet(); Closure(); Closures() }\n"
 	if got, err := agentSourceViolations(mcpSurface, "fixture.go", good); err != nil || len(got) != 0 {
 		t.Errorf("false positive on the read wiring: %v (err=%v)", got, err)
 	}

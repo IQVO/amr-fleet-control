@@ -2,13 +2,16 @@
 id: class-diagram
 title: Class diagram
 sidebar_label: Class diagram
-description: "The domain types of fleetmap, robot, mission, capacity and dispatch, as built."
+description: "The domain types of fleetmap, robot, mission, closure, capacity and dispatch, as built."
 ---
 
 # Class diagram
 
 The domain packages (`internal/domain/...`) import only the standard library and each other. Fields are the
-persisted state structs (`fleetmap.State`, `robot.Snapshot`, `mission.State`); the aggregates keep them private.
+persisted state structs (`fleetmap.State`, `robot.Snapshot`, `mission.State`, `closure.State`); the aggregates keep them private.
+`Map` also holds its traffic areas (ADR 0007): a `Map` value owns every `Area`, an `Area` is a disjoint set of the
+map's nodes and edges with both ends of each of its edges inside it, and `Edge.MaxSpeed` is the effective speed,
+the lower non-zero of the edge's own limit and its area's, baked at load.
 
 ```mermaid
 classDiagram
@@ -22,6 +25,20 @@ classDiagram
     +Nearest(x, y, tolerance) string
     +NodeOfHandoff(h) string
     +HandoffPoints() []string
+    +Area(id) Area
+    +Areas() []Area
+    +AreaOfNode(id) Area
+    +AreaOfEdge(id) Area
+  }
+  class Area {
+    ID
+    Kind AreaKind
+    MaxSpeed float64
+    MaxRobots int
+    nodes, edges (sets)
+    +ContainsNode(id) bool
+    +ContainsEdge(id) bool
+    +HandoffPoints() []string
   }
   class Node {
     ID
@@ -32,7 +49,7 @@ classDiagram
   class Edge {
     ID
     A, B
-    MaxSpeed float64
+    MaxSpeed float64 (effective)
   }
   class Path {
     Nodes []string
@@ -86,6 +103,8 @@ classDiagram
     Driving, Pending
     Battery, Charging
     LoadIDs, Errors, Actions, InstantActions
+    Errors : the robot's errors[], preceded by the safety types
+    SAFETY_FIELD_VIOLATION, EMERGENCY_STOP (from safetyState)
   }
   class RobotStateChanged {
     Robot ID
@@ -130,6 +149,38 @@ classDiagram
     +Compute(robots, low, missions, at)$
     +Next(prev, hadPrev, next)$
   }
+  class FleetView {
+    FleetID, MapID, MapVersion
+    HandoffPoints []string
+    Robots []RobotView
+    Areas []AreaView
+    Capacity CapacitySnapshot
+  }
+  class AreaView {
+    AreaID, Kind
+    MaxSpeed *float64
+    MaxRobots *int
+    RobotsInside []robot.ID
+  }
+  class AreaClosure {
+    FleetID, AreaID, ClosureID
+    Status
+    Reason, MapVersion
+    HandoffPointIDs []string
+    RequestedAt, ClearedAt, ReopenedAt, StalledAt, ClearingSince
+    Stalled bool
+    +Request(closureID, reason, mapVersion, handoffs, at) events, error
+    +Cleared(at) events, error
+    +Revert(at, inside) events, error
+    +Reopen(at) events, error
+    +Stall(at, inside) events, error
+  }
+  class AreaClosureEvents {
+    TrafficAreaClosed
+    TrafficAreaClosureReverted
+    TrafficAreaReopened
+    TrafficAreaClearanceStalled
+  }
   class Dispatch {
     +Choose(map, pickup, candidates)$ Candidate
     +Plan(map, start, targets, avoid)$ []Step
@@ -138,6 +189,9 @@ classDiagram
   }
   Map "1" *-- "many" Node
   Map "1" *-- "many" Edge
+  Map "1" *-- "many" Area
+  Area "1" o-- "many" Node : disjoint
+  Area "1" o-- "many" Edge : disjoint, ends inside
   Map ..> Path : Route
   FleetMap --> Map : one version
   FleetMap "1" *-- "many" Wait
@@ -149,14 +203,24 @@ classDiagram
   Mission --> Robot : robot.ID
   CapacitySnapshot ..> Robot
   CapacitySnapshot ..> Mission
+  FleetView *-- CapacitySnapshot
+  FleetView "1" *-- "many" AreaView
+  FleetView ..> Robot : robot.ID
+  AreaView ..> Robot : robot.ID, by key
+  AreaClosure ..> AreaClosureEvents : raises
+  AreaClosure ..> Area : by area id
+  AreaClosureEvents ..> Robot : robot.ID, by key
   Dispatch ..> Map
 ```
 
 | Enum | Values |
 | --- | --- |
 | `fleetmap.NodeKind` | `WAYPOINT`, `PARKING`, `CHARGER`, `PORT`, `STATION` |
+| `fleetmap.AreaKind` | `ROBOT_ONLY`, `SHARED` |
+| `closure.Status` | `OPEN`, `CLEARING`, `CLOSED` |
 | `robot.Connection` | `ONLINE`, `OFFLINE`, `CONNECTION_BROKEN` |
 | `robot.State` | `IDLE`, `EXECUTE`, `SUSPENDED`, `HELD`, `STOPPED` |
+| `robot.ErrType*` (the safety types, derived from `safetyState`) | `SAFETY_FIELD_VIOLATION`, `EMERGENCY_STOP` |
 | `mission.Kind` | `LEG`, `CHARGE`, `PARK` |
 | `mission.Status` | `QUEUED`, `ASSIGNED`, `PICKED_UP`, `CANCEL_REQUESTED`, `DONE`, `FAILED`, `CANCELLED` |
 | `mission.Reason` | `CANCELLED`, `ROBOT_BLOCKED`, `ROBOT_FAULT`, `ROBOT_OFFLINE`, `ORDER_REJECTED`, `PICK_FAILED`, `DROP_FAILED`, `MAP_VERSION_RETIRED` |

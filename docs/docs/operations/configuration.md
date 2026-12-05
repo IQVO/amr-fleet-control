@@ -42,6 +42,7 @@ Source: `cmd/api/config.go` (`loadConfig`), `usecases.DefaultConfig`, `usecases.
 | `DEADLOCK_TIMEOUT_SECONDS` | `60` | A wait-for cycle older than this fails its youngest leg `ROBOT_BLOCKED`; an integer >= 1. |
 | `ROBOT_BLOCKED_TIMEOUT_SECONDS` | `60` | A robot `HELD` longer than this fails its leg `ROBOT_BLOCKED`; an integer >= 1. |
 | `ROBOT_OFFLINE_TIMEOUT_SECONDS` | `60` | A robot `STOPPED` longer than this fails its leg `ROBOT_OFFLINE`; an integer >= 1. |
+| `AREA_CLEARANCE_TIMEOUT_SECONDS` | `60` | A closing area still `CLEARING` this long after the closure started (or was reverted) raises `TrafficAreaClearanceStalled`, once per clearing period; an integer >= 1. The chart sets it with `config.areaClearanceTimeoutSeconds`. |
 
 ## cmd/mcp
 
@@ -79,7 +80,7 @@ Source: `cmd/a2a/main.go` (`loadBootConfig`), `cmd/a2a/telemetry.go`.
 ## The map file
 
 `AMR_MAP_FILE` names one YAML file (decision D1; loader `internal/config/fleetmap.go`, rules
-`internal/domain/fleetmap/map.go`). Unknown keys are refused.
+`internal/domain/fleetmap/map.go` and `area.go`). Unknown keys are refused.
 
 | Key | Meaning |
 | --- | --- |
@@ -88,9 +89,23 @@ Source: `cmd/a2a/main.go` (`loadBootConfig`), `cmd/a2a/telemetry.go`.
 | `version` | The map version every mission is pinned to. Required. |
 | `nodes[]` | `id`, `x`, `y` (metres, finite), `kind` (`WAYPOINT`, `PARKING`, `CHARGER`, `PORT`, `STATION`), optional `handoffPoint` (only on a `PORT` or `STATION`, each handoff point on one node). At least one node. |
 | `edges[]` | `id`, `a`, `b` (two different known nodes, no second edge between the same pair, non-zero length), optional `maxSpeed` (finite, not negative). Edges are undirected corridors. |
+| `areas[]` | Optional (ADR 0007). `id` (`[A-Z0-9_]+`, unique), `kind` (`ROBOT_ONLY`, `SHARED`), `nodes` (at least one, every id a known node), optional `edges` (every id a known edge whose both ends are nodes of the area), optional `maxSpeed` (m/s, finite, not negative; 0 or absent = no limit), optional `maxRobots` (integer >= 0; 0 or absent = no limit; a fractional value is refused). Areas are disjoint: a node or an edge is in at most one. An edge's effective `maxSpeed` is the lower non-zero of its own and its area's. |
 
-An AS/RS port node's id must be the emulator world's port `nodeId`. `config/map.example.yaml`, the floor of the
-emulator's example world:
+An AS/RS port node's id must be the emulator world's port `nodeId`. A map may declare traffic areas next to its
+edges (none of the example maps does yet: the image deployed before the release that reads `areas:` refuses the
+unknown key and cannot boot):
+
+```yaml
+areas:
+  - id: RACK_FACE          # [A-Z0-9_]+, unique in the map
+    kind: ROBOT_ONLY       # ROBOT_ONLY | SHARED
+    nodes: [ASRS1-OUT1]    # at least one, every id a known node
+    edges: []              # optional, every id a known edge with both ends in this area
+    maxSpeed: 0.5          # optional, m/s, finite, >= 0; 0 or absent = no limit
+    maxRobots: 2           # optional integer >= 0; 0 or absent = no limit
+```
+
+`config/map.example.yaml`, the floor of the emulator's example world:
 
 ```yaml
 fleetId: AMR1

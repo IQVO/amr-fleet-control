@@ -27,7 +27,10 @@ func (s *Service) Tick(ctx context.Context) error {
 		if err := u.deadlockTimeouts(); err != nil {
 			return err
 		}
-		return u.schedule()
+		if err := u.schedule(); err != nil {
+			return err
+		}
+		return u.clearance()
 	})
 }
 
