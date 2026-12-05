@@ -150,3 +150,23 @@ func TestClosuresSaveJoinsTheUnitOfWorkAndRollsBackWithIt(t *testing.T) {
 		t.Fatalf("a rolled-back save survived: %+v", got)
 	}
 }
+
+// A closure id names one area of one fleet: the table refuses the same id on another area, and a fleet's ids are its own.
+func TestClosuresTheDatabaseRefusesAClosureIdOfAnotherArea(t *testing.T) {
+	ctx := context.Background()
+	repo := postgres.NewClosures(pgtest.Pool(t))
+	if err := repo.Save(ctx, closureRow("AMR1", "HALL", "cl-1", closure.StatusClearing)); err != nil {
+		t.Fatal(err)
+	}
+	err := repo.Save(ctx, closureRow("AMR1", "BAY", "cl-1", closure.StatusClearing))
+	var pgErr interface{ SQLState() string }
+	if !errors.As(err, &pgErr) || pgErr.SQLState() != "23505" {
+		t.Fatalf("the same closure id on another area = %v, want SQLSTATE 23505 (unique_violation)", err)
+	}
+	if err := repo.Save(ctx, closureRow("AMR2", "HALL", "cl-1", closure.StatusClearing)); err != nil {
+		t.Fatalf("the same closure id on another fleet = %v", err)
+	}
+	if err := repo.Save(ctx, closureRow("AMR1", "HALL", "cl-1", closure.StatusClosed)); err != nil {
+		t.Fatalf("saving an area's own closure again = %v", err)
+	}
+}

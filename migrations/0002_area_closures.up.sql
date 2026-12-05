@@ -22,3 +22,7 @@ CREATE TABLE area_closures (
     updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (fleet_id, area_id)
 );
+
+-- A closure id names one area of one fleet for good: the use case refuses an id another area holds, and this index
+-- makes it a fact of the table as well.
+CREATE UNIQUE INDEX idx_area_closures_closure_id ON area_closures (fleet_id, closure_id);
