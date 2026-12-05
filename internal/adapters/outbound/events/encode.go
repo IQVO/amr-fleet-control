@@ -1,7 +1,6 @@
 package events
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/IQVO/amr-fleet-control/internal/domain/capacity"
@@ -146,7 +145,7 @@ func describe(fleetID string, e any) (occurrence, error) {
 	case closure.TrafficAreaClosed, closure.TrafficAreaClosureReverted, closure.TrafficAreaReopened, closure.TrafficAreaClearanceStalled:
 		return describeClosure(fleetID, ev)
 	default:
-		return occurrence{}, fmt.Errorf("events: no CloudEvents encoder for %T", e)
+		return occurrence{}, errNoEncoder(e)
 	}
 }
 

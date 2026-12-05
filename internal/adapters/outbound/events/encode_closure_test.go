@@ -143,3 +143,10 @@ func TestClosureEnvelopeTimeIsTheEventsOwnInUTC(t *testing.T) {
 		}
 	}
 }
+
+func TestDescribeClosureRefusesWhatIsNotAClosureFact(t *testing.T) {
+	_, err := describeClosure("AMR1", struct{}{})
+	if err == nil || err.Error() != "events: no CloudEvents encoder for struct {}" {
+		t.Fatalf("err = %v", err)
+	}
+}

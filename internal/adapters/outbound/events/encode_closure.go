@@ -66,7 +66,7 @@ func describeClosure(fleetID string, e any) (occurrence, error) {
 		return occurrence{entity, "TrafficAreaClearanceStalled", ev.AreaID, ev.StalledAt.UTC(), trafficAreaClearanceStalled{fleetID, ev.AreaID,
 			ev.ClosureID, ev.MapVersion, nonNil(ev.HandoffPointIDs), refs(ev.RobotsInside), ev.StalledAt.UTC()}}, nil
 	default:
-		return occurrence{}, fmt.Errorf("events: no CloudEvents encoder for %T", e)
+		return occurrence{}, errNoEncoder(e)
 	}
 }
 
@@ -77,4 +77,9 @@ func refs(ids []robot.ID) []robotRef {
 		out = append(out, ref(id))
 	}
 	return out
+}
+
+// errNoEncoder is the one refusal of an event the outbox cannot encode, shared by every describe.
+func errNoEncoder(e any) error {
+	return fmt.Errorf("events: no CloudEvents encoder for %T", e)
 }
