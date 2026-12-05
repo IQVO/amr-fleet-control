@@ -31,6 +31,7 @@ data:
   DEADLOCK_TIMEOUT_SECONDS: {{ .Values.config.deadlockTimeoutSeconds | quote }}
   ROBOT_BLOCKED_TIMEOUT_SECONDS: {{ .Values.config.robotBlockedTimeoutSeconds | quote }}
   ROBOT_OFFLINE_TIMEOUT_SECONDS: {{ .Values.config.robotOfflineTimeoutSeconds | quote }}
+  AREA_CLEARANCE_TIMEOUT_SECONDS: {{ .Values.config.areaClearanceTimeoutSeconds | quote }}
   SERVICE_VERSION: {{ include "amr-fleet-control.serviceVersion" . | quote }}
   ENVIRONMENT: {{ .Values.environment | quote }}
   {{- if .Values.otel.enabled }}

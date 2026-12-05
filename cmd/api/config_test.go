@@ -160,15 +160,15 @@ func TestLogLevelIsParsedAndASetButUnknownValueIsABootError(t *testing.T) {
 	}
 }
 
-// The chart's configmap renders none of AREA_CLEARANCE_TIMEOUT_SECONDS, so a deployment that sets exactly the keys
-// the chart renders keeps every policy value it had and the clearance timeout is the default of 60 seconds.
+// The chart renders AREA_CLEARANCE_TIMEOUT_SECONDS at 60, the default of the code, so a deployment that sets exactly
+// the keys the chart renders keeps every policy value it had and the clearance timeout is 60 seconds.
 func TestTheKeysTheChartRendersLeaveTheClearanceTimeoutAtItsDefault(t *testing.T) {
 	m := map[string]string{"DATABASE_URL": "postgres://x", "KAFKA_BROKERS": "127.0.0.1:9092", "MQTT_URL": "tcp://127.0.0.1:1883",
 		"AMR_MAP_FILE": "/etc/amr-fleet-control/map.yaml", "ADDR": ":8080", "LOG_LEVEL": "info", "MQTT_CLIENT_ID": "amr-fleet-control",
 		"OUTBOX_INTERVAL_MS": "250", "OUTBOX_BATCH": "100", "OUTBOX_MAX_ATTEMPTS": "20", "CHARGE_LOW_PERCENT": "20",
 		"CHARGE_RESUME_PERCENT": "80", "RELEASE_AHEAD_NODES": "2", "NODE_TOLERANCE_METRES": "0.25", "ROBOT_STALE_AFTER_SECONDS": "90",
 		"ORDER_RESEND_AFTER_SECONDS": "5", "ORDER_RESEND_LIMIT": "3", "REROUTE_AFTER_SECONDS": "10", "DEADLOCK_TIMEOUT_SECONDS": "60",
-		"ROBOT_BLOCKED_TIMEOUT_SECONDS": "60", "ROBOT_OFFLINE_TIMEOUT_SECONDS": "60"}
+		"ROBOT_BLOCKED_TIMEOUT_SECONDS": "60", "ROBOT_OFFLINE_TIMEOUT_SECONDS": "60", "AREA_CLEARANCE_TIMEOUT_SECONDS": "60"}
 	c, err := loadConfig(env(m))
 	if err != nil {
 		t.Fatal(err)

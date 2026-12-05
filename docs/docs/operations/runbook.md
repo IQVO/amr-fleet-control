@@ -136,7 +136,7 @@ robots holding an element, so the two can differ.
 **A stall.** When a closure has been `CLEARING` longer than `AREA_CLEARANCE_TIMEOUT_SECONDS`, the fact
 `TrafficAreaClearanceStalled` names the robots still inside and the closure shows `stalled: true`. Fleet control never
 evicts a robot: a `HELD`, charging, offline or boxed-in robot is moved or recovered by a person. The timeout restarts
-after a revert. The chart does not set `AREA_CLEARANCE_TIMEOUT_SECONDS`; unset means 60 seconds.
+after a revert. The chart sets `AREA_CLEARANCE_TIMEOUT_SECONDS` through `config.areaClearanceTimeoutSeconds` (60); unset means 60 seconds too.
 
 **A robot waiting at a closed area.** A robot whose next node is in a `CLEARING` or `CLOSED` area waits at the border:
 `waiting_for_area` on `GET .../robots/{manufacturer}/{serialNumber}` and on `robots[]` of the fleet read gives the area, the

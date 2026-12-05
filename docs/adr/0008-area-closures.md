@@ -69,6 +69,6 @@ decision 5.
   it did before closures existed. The tick and the closure read share one definition of "inside".
 - A robot waiting for a closing area is visible (`waiting_for_area`) but not alarmed: no fact is raised for the wait, and a
   wait left behind by a reopening shows nothing until the next tick clears it.
-- `AREA_CLEARANCE_TIMEOUT_SECONDS` is read by `cmd/api` (unset means 60 s) and is not set by the chart.
+- `AREA_CLEARANCE_TIMEOUT_SECONDS` is read by `cmd/api` (unset means 60 s) and rendered by the chart at 60 (`config.areaClearanceTimeoutSeconds`).
 - The example floor (`config/map.example.yaml`) carries no area yet (see ADR 0007's known limits), so no
   closure can name an area of it.
