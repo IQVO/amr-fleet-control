@@ -22,6 +22,8 @@ type RobotView struct {
 	LastSeenAt          time.Time
 	Factsheet           robot.Factsheet
 	HasFactsheet        bool
+	// WaitingForArea is set while the robot waits for an area a CLEARING or CLOSED closure closes.
+	WaitingForArea *WaitingView
 }
 
 // FleetView is the read model of the fleet.
@@ -29,19 +31,22 @@ type FleetView struct {
 	FleetID, MapID, MapVersion string
 	HandoffPoints              []string
 	Robots                     []RobotView
+	Areas                      []AreaView
 	Capacity                   capacity.Snapshot
 }
 
 // NewReader builds the read-only Service of cmd/mcp and cmd/a2a: the queries only; every write
-// (RequestLeg, CancelLeg, the uplink, Tick, Recover) answers ErrReadOnly.
-func NewReader(m *fleetmap.Map, cfg Config, robots ports.Robots, missions ports.Missions, clock ports.Clock) (*Service, error) {
-	if m == nil || robots == nil || missions == nil || clock == nil {
-		return nil, fmt.Errorf("%w: a reader needs the map, the robots, the missions and a clock", ErrInvalidConfig)
+// (RequestLeg, CancelLeg, the uplink, Tick, Recover) answers ErrReadOnly. fleets is the fleet row's
+// read-only reader (ports.Reservations: Get only, no lock) the fleet view's areas need; closures is the
+// closure rows' List-only reader (ports.ClosureReader).
+func NewReader(m *fleetmap.Map, cfg Config, robots ports.Robots, missions ports.Missions, fleets ports.Reservations, closures ports.ClosureReader, clock ports.Clock) (*Service, error) {
+	if m == nil || robots == nil || missions == nil || fleets == nil || closures == nil || clock == nil {
+		return nil, fmt.Errorf("%w: a reader needs the map, the robots, the missions, the fleet row, the closure reader and a clock", ErrInvalidConfig)
 	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	return &Service{m: m, cfg: cfg, d: Deps{Robots: robots, Missions: missions, Clock: clock}}, nil
+	return &Service{m: m, cfg: cfg, d: Deps{Reservations: fleets, ClosureReader: closures, Robots: robots, Missions: missions, Clock: clock}}, nil
 }
 
 func (s *Service) fleet(fleetID string) error {
@@ -84,7 +89,7 @@ func (s *Service) OpenLegs(ctx context.Context, fleetID string) ([]LegView, erro
 	return out, nil
 }
 
-// Fleet reads the fleet with live capacity counts.
+// Fleet reads the fleet with live capacity counts and its traffic areas.
 func (s *Service) Fleet(ctx context.Context, fleetID string) (FleetView, error) {
 	if err := s.fleet(fleetID); err != nil {
 		return FleetView{}, err
@@ -97,10 +102,16 @@ func (s *Service) Fleet(ctx context.Context, fleetID string) (FleetView, error) 
 	if err != nil {
 		return FleetView{}, err
 	}
+	ar, err := s.loadAreaReads(ctx, fleetID)
+	if err != nil {
+		return FleetView{}, err
+	}
 	f := FleetView{FleetID: s.m.FleetID(), MapID: s.m.MapID(), MapVersion: s.m.Version(), HandoffPoints: s.m.HandoffPoints(),
-		Robots: []RobotView{}, Capacity: capacity.Compute(rs, s.cfg.ChargeLow, ms, s.d.Clock.Now().UTC())}
+		Robots: []RobotView{}, Areas: s.areaViews(ar, rs), Capacity: capacity.Compute(rs, s.cfg.ChargeLow, ms, s.d.Clock.Now().UTC())}
 	for _, r := range rs {
-		f.Robots = append(f.Robots, s.robotView(r))
+		rv := s.robotView(r)
+		rv.WaitingForArea = ar.waiting(r.ID().Key())
+		f.Robots = append(f.Robots, rv)
 	}
 	return f, nil
 }
@@ -114,7 +125,13 @@ func (s *Service) Robot(ctx context.Context, fleetID string, id robot.ID) (Robot
 	if err != nil {
 		return RobotView{}, err
 	}
-	return s.robotView(r), nil
+	ar, err := s.loadAreaReads(ctx, fleetID)
+	if err != nil {
+		return RobotView{}, err
+	}
+	rv := s.robotView(r)
+	rv.WaitingForArea = ar.waiting(r.ID().Key())
+	return rv, nil
 }
 
 func (s *Service) robotView(r *robot.Robot) RobotView {

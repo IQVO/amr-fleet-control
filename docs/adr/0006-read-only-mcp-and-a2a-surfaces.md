@@ -15,13 +15,17 @@ equipment state". Writes to amr-fleet-control belong to material-flow-control (r
 ## Decision
 
 1. `cmd/mcp` (Streamable HTTP, stateless, `/mcp` and `/`, `GET /healthz`): tools `get_fleet`, `list_open_legs`,
-   `get_leg`, `get_robot`, all read-only, idempotent, closed world, `_meta["com.warehouse/authority"] = "L1"`;
+   `get_leg`, `get_robot`, `get_area_closure`, `list_area_closures` (the last two were added with the area closures,
+   ADR 0008), all read-only, idempotent, closed world, `_meta["com.warehouse/authority"] = "L1"`;
    resource template `warehouse://amr-fleet-control/fleets/{fleetId}`; prompt `review_leg`.
 2. `cmd/a2a` (JSON-RPC, `/a2a` and `/`, the card at `/.well-known/agent-card.json`, `GET /healthz`): skills of the
-   same four names, each tagged `authority:L1`; domain problems travel inside the message envelope.
-3. Both read Postgres through `usecases.NewReader` (every write answers ErrReadOnly), need `DATABASE_URL` and
-   `AMR_MAP_FILE`, never dial Kafka or MQTT, never start the relay, carry no auth (fleet rule).
-4. Neither may request or cancel a leg: an agent that must move a container asks material-flow-control.
+   same six names, each tagged `authority:L1`; domain problems travel inside the message envelope.
+3. Both read Postgres through `usecases.NewReader` (every write answers ErrReadOnly), and the fleet row through
+   `postgres.NewReservations` (Get only: no Lock, no Save), the one row the fleet view's areas need, and the closure rows
+   through `postgres.NewClosureReader` (List only: its type has no Save, and the sensor admits no other closure type); they need
+   `DATABASE_URL` and `AMR_MAP_FILE`, never dial Kafka or MQTT, never start the relay, carry no auth (fleet rule).
+4. Neither may request or cancel a leg, nor close or reopen an area: an agent that must move a container or close an
+   area asks material-flow-control.
 
 ## Consequences
 

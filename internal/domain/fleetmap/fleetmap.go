@@ -37,11 +37,13 @@ type FleetMap struct {
 	nodes, edges map[string]string
 	waits        map[string]Wait
 	reported     map[string]bool
+	closing      map[string]map[string]bool // closing areas: id -> insiders (admission.go); never persisted
 }
 
-// NewFleetMap starts with nothing reserved.
+// NewFleetMap starts with nothing reserved and no area closing.
 func NewFleetMap(m *Map) *FleetMap {
-	return &FleetMap{m: m, nodes: map[string]string{}, edges: map[string]string{}, waits: map[string]Wait{}, reported: map[string]bool{}}
+	return &FleetMap{m: m, nodes: map[string]string{}, edges: map[string]string{}, waits: map[string]Wait{}, reported: map[string]bool{},
+		closing: map[string]map[string]bool{}}
 }
 
 // Rehydrate rebuilds a FleetMap; every element must belong to m.
@@ -103,7 +105,9 @@ func (f *FleetMap) EdgeHolder(id string) (string, bool) {
 }
 
 // Reserve holds every listed element for robot, or none of them: an element held by another
-// robot is ErrReserved, an element of no map is ErrUnknownElement.
+// robot is ErrReserved, an element of no map is ErrUnknownElement, and the admission rule
+// refuses an element of a closing or a full area the robot is not inside (ErrAreaClosed,
+// ErrAreaFull; admission.go).
 func (f *FleetMap) Reserve(robot string, nodes, edges []string) error {
 	if robot == "" {
 		return fmt.Errorf("%w: a reservation needs a robot", ErrUnknownElement)
@@ -130,6 +134,9 @@ func (f *FleetMap) check(robot, what string, ids []string, held map[string]strin
 		}
 		if h, ok := held[id]; ok && h != robot {
 			return fmt.Errorf("%w: %s %s is held by %s", ErrReserved, what, id, h)
+		}
+		if err := f.admit(robot, what, id); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -183,6 +190,42 @@ func heldBy(held map[string]string, robot string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// Inside returns the distinct robots holding a node or an edge of the area, sorted by key; never
+// nil. An unknown area has no element, so nobody is inside it. A pure read of the reservations.
+func (f *FleetMap) Inside(areaID string) []string {
+	a, _ := f.m.Area(areaID)
+	seen := map[string]bool{}
+	out := []string{}
+	for _, e := range []struct {
+		held map[string]string
+		in   func(string) bool
+	}{{f.nodes, a.ContainsNode}, {f.edges, a.ContainsEdge}} {
+		for id, r := range e.held {
+			if e.in(id) && !seen[r] {
+				seen[r] = true
+				out = append(out, r)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// HoldsAny reports whether robot holds a node or an edge of the area (ADR 0007 decision 6: a robot
+// inside an area may keep moving inside it). A pure read of the reservations.
+func (f *FleetMap) HoldsAny(robot string, a Area) bool {
+	return holdsAny(f.nodes, robot, a.ContainsNode) || holdsAny(f.edges, robot, a.ContainsEdge)
+}
+
+func holdsAny(held map[string]string, robot string, in func(string) bool) bool {
+	for id, h := range held {
+		if h == robot && in(id) {
+			return true
+		}
+	}
+	return false
 }
 
 // SetWait records that robot waits for node, held by blocker; an unchanged wait keeps its time.

@@ -21,12 +21,14 @@ type Candidate struct {
 }
 
 // Choose returns the candidate with the shortest route to pickup, then the higher battery, then
-// the lower robot key; unreachable candidates are skipped.
-func Choose(m *fleetmap.Map, pickup string, cands []Candidate) (Candidate, bool) {
+// the lower robot key. Unreachable candidates are skipped, and so is one whose every route to the
+// pickup crosses a node of its own avoid set (avoidFor answers it per robot key; a nil avoidFor, or
+// a nil set, avoids nothing).
+func Choose(m *fleetmap.Map, pickup string, cands []Candidate, avoidFor func(string) map[string]bool) (Candidate, bool) {
 	var best Candidate
 	bestLen, found := 0.0, false
 	for _, c := range cands {
-		p, ok := m.Route(c.Node, pickup, nil)
+		p, ok := m.Route(c.Node, pickup, avoidSet(avoidFor, c.Robot.Key()))
 		if !ok {
 			continue
 		}
@@ -35,6 +37,14 @@ func Choose(m *fleetmap.Map, pickup string, cands []Candidate) (Candidate, bool)
 		}
 	}
 	return best, found
+}
+
+// avoidSet is the avoid set avoidFor answers for key; nothing when there is no avoidFor.
+func avoidSet(avoidFor func(string) map[string]bool, key string) map[string]bool {
+	if avoidFor == nil {
+		return nil
+	}
+	return avoidFor(key)
 }
 
 // better: an if-chain (cover does not instrument the case expressions of a tagless switch), the battery compared
@@ -107,14 +117,15 @@ func Window(route []mission.Step, baseEnd, reached, ahead int, self string, node
 }
 
 // NearestFree returns the node of kind with the shortest route from from among those free says
-// are free; equal distances resolve to the lower id.
-func NearestFree(m *fleetmap.Map, from string, kind fleetmap.NodeKind, free func(node string) bool) (string, bool) {
+// are free, never through a node of avoid (the nodes of an area the robot may not enter; a route
+// never avoids its own end); equal distances resolve to the lower id.
+func NearestFree(m *fleetmap.Map, from string, kind fleetmap.NodeKind, avoid map[string]bool, free func(node string) bool) (string, bool) {
 	best, bestLen := "", 0.0
 	for _, id := range m.NodeIDs() {
 		if n, _ := m.Node(id); n.Kind != kind || !free(id) {
 			continue
 		}
-		p, ok := m.Route(from, id, nil)
+		p, ok := m.Route(from, id, avoid)
 		if !ok {
 			continue
 		}

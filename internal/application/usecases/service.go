@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/IQVO/amr-fleet-control/internal/application/ports"
+	"github.com/IQVO/amr-fleet-control/internal/domain/closure"
 	"github.com/IQVO/amr-fleet-control/internal/domain/fleetmap"
 	"github.com/IQVO/amr-fleet-control/internal/domain/mission"
 )
@@ -23,11 +24,16 @@ var (
 	ErrContainerBusy      = errors.New("an open leg already moves the container")
 	ErrFleetUnavailable   = errors.New("no robot of the fleet is online")
 	ErrReadOnly           = errors.New("this service instance is read-only (cmd/mcp, cmd/a2a)")
+	ErrAreaNotFound       = errors.New("area not found")
+	ErrClosureNotFound    = errors.New("closure not found")
+	ErrAreaClosed         = errors.New("a handoff point of the leg is in a closing area")
 
 	ErrLegNotFound    = ports.ErrLegNotFound
 	ErrRobotNotFound  = ports.ErrRobotNotFound
 	ErrNotCancellable = mission.ErrNotCancellable
 	ErrLegEnded       = mission.ErrLegEnded
+
+	ErrAlreadyClosing = closure.ErrAlreadyClosing
 )
 
 // Config holds the fleet policies (decisions D6-D12, D19).
@@ -43,12 +49,14 @@ type Config struct {
 	DeadlockTimeout time.Duration
 	BlockedTimeout  time.Duration
 	OfflineTimeout  time.Duration
+	// ClearanceTimeout is how long a closing area may stay CLEARING before the clearance stall is raised.
+	ClearanceTimeout time.Duration
 }
 
 func DefaultConfig() Config {
 	return Config{ChargeLow: 20, ChargeResume: 80, ReleaseAhead: 2, NodeTolerance: 0.25,
 		StaleAfter: 90 * time.Second, ResendAfter: 5 * time.Second, ResendLimit: 3, RerouteAfter: 10 * time.Second,
-		DeadlockTimeout: 60 * time.Second, BlockedTimeout: 60 * time.Second, OfflineTimeout: 60 * time.Second}
+		DeadlockTimeout: 60 * time.Second, BlockedTimeout: 60 * time.Second, OfflineTimeout: 60 * time.Second, ClearanceTimeout: 60 * time.Second}
 }
 
 // Validate refuses a configuration the policies cannot run with.
@@ -63,7 +71,8 @@ func (c Config) Validate() error {
 		name string
 		v    time.Duration
 	}{{"ROBOT_STALE_AFTER", c.StaleAfter}, {"ORDER_RESEND_AFTER", c.ResendAfter}, {"REROUTE_AFTER", c.RerouteAfter},
-		{"DEADLOCK_TIMEOUT", c.DeadlockTimeout}, {"ROBOT_BLOCKED_TIMEOUT", c.BlockedTimeout}, {"ROBOT_OFFLINE_TIMEOUT", c.OfflineTimeout}} {
+		{"DEADLOCK_TIMEOUT", c.DeadlockTimeout}, {"ROBOT_BLOCKED_TIMEOUT", c.BlockedTimeout}, {"ROBOT_OFFLINE_TIMEOUT", c.OfflineTimeout},
+		{"AREA_CLEARANCE_TIMEOUT_SECONDS", c.ClearanceTimeout}} {
 		if d.v <= 0 {
 			return fmt.Errorf("%w: %s must be > 0", ErrInvalidConfig, d.name)
 		}
@@ -73,16 +82,20 @@ func (c Config) Validate() error {
 
 // Deps are the outbound ports.
 type Deps struct {
-	UoW      ports.UnitOfWork
-	Fleets   ports.Fleets
-	Robots   ports.Robots
-	Missions ports.Missions
-	Sink     ports.EventSink
-	Downlink ports.Downlink
-	Clock    ports.Clock
-	IDs      ports.IDs
-	Metrics  ports.Metrics
-	Log      *slog.Logger
+	UoW          ports.UnitOfWork
+	Fleets       ports.Fleets
+	Reservations ports.Reservations // the fleet row's read for the read model; NewService fills it from Fleets
+	Robots       ports.Robots
+	Missions     ports.Missions
+	Closures     ports.Closures
+	// ClosureReader is the closure rows' read for the read model; NewService fills it from Closures.
+	ClosureReader ports.ClosureReader
+	Sink          ports.EventSink
+	Downlink      ports.Downlink
+	Clock         ports.Clock
+	IDs           ports.IDs
+	Metrics       ports.Metrics
+	Log           *slog.Logger
 }
 
 // Service runs one fleet on one map version (decision D14).
@@ -103,9 +116,24 @@ func NewService(m *fleetmap.Map, cfg Config, d Deps) (*Service, error) {
 		d.Clock == nil || d.IDs == nil || d.Metrics == nil || d.Log == nil {
 		return nil, fmt.Errorf("%w: every dependency is required", ErrInvalidConfig)
 	}
+	if d.Closures == nil {
+		return nil, fmt.Errorf("%w: Closures is required", ErrInvalidConfig)
+	}
+	d.fillReads()
 	// ruling P3-R10 (amended; carry (Task 11 review)): units serialize at the outermost unit of work.
 	d.UoW = serialized(d.UoW)
 	return &Service{m: m, cfg: cfg, d: d}, nil
+}
+
+// fillReads gives the read model the writer's own ports where the caller named no reader: the fleet row's Get
+// from Fleets and the closure rows' List from Closures.
+func (d *Deps) fillReads() {
+	if d.Reservations == nil {
+		d.Reservations = d.Fleets
+	}
+	if d.ClosureReader == nil {
+		d.ClosureReader = d.Closures
+	}
 }
 
 // UnitOfWork is the service's serialized unit of work (ruling P3-R10): wire this SAME value into

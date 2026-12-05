@@ -24,9 +24,42 @@ func (fakeReads) Fleet(_ context.Context, fleetID string) (usecases.FleetView, e
 	if fleetID != "AMR1" {
 		return usecases.FleetView{}, usecases.ErrFleetNotFound
 	}
+	speed, robots := 0.5, 2
 	return usecases.FleetView{FleetID: "AMR1", MapID: "S1", MapVersion: "v1", HandoffPoints: []string{"ST1"},
-		Robots:   []usecases.RobotView{{ID: robot.ID{Manufacturer: "EMU", SerialNumber: "R1"}, State: "IDLE", Connection: "ONLINE", Battery: 90, Available: true, LastSeenAt: t0}},
+		Robots: []usecases.RobotView{{ID: robot.ID{Manufacturer: "EMU", SerialNumber: "R1"}, State: "IDLE", Connection: "ONLINE", Battery: 90, Available: true, LastSeenAt: t0,
+			WaitingForArea: &usecases.WaitingView{AreaID: "DOCK", NodeID: "P1", Since: t0.Add(time.Second), ClosureID: "cl-1", ClosureStatus: "CLEARING"}},
+			{ID: robot.ID{Manufacturer: "EMU", SerialNumber: "R2"}, State: "IDLE", Connection: "ONLINE", LastSeenAt: t0}},
+		Areas: []usecases.AreaView{{AreaID: "AISLE", Kind: "SHARED", RobotsInside: []robot.ID{}}, {AreaID: "DOCK", Kind: "ROBOT_ONLY", MaxSpeed: &speed, MaxRobots: &robots, RobotsInside: []robot.ID{{Manufacturer: "EMU", SerialNumber: "R1"}, {Manufacturer: "EMU", SerialNumber: "R2"}},
+			Closure: &usecases.ClosureView{ClosureID: "cl-1", AreaID: "DOCK", Status: "CLEARING", Reason: "maintenance", RequestedAt: t0, Stalled: true,
+				RobotsInside: []robot.ID{{Manufacturer: "EMU", SerialNumber: "R1"}}}}},
 		Capacity: capacity.Snapshot{RobotsTotal: 1, RobotsOnline: 1, RobotsAvailable: 1, At: t0}}, nil
+}
+
+// fakeClosures are the two closures of the fixture: A1 CLEARING and stalled with R1 inside, A2 CLOSED with nobody.
+func fakeClosures() []usecases.ClosureView {
+	return []usecases.ClosureView{
+		{ClosureID: "cl-1", AreaID: "A1", Status: "CLEARING", Reason: "maintenance", RequestedAt: t0, Stalled: true,
+			RobotsInside: []robot.ID{{Manufacturer: "EMU", SerialNumber: "R1"}}},
+		{ClosureID: "cl-2", AreaID: "A2", Status: "CLOSED", Reason: "floor work", RequestedAt: t0, ClearedAt: t0.Add(time.Minute), RobotsInside: []robot.ID{}}}
+}
+
+func (fakeReads) Closure(_ context.Context, fleetID, closureID string) (usecases.ClosureView, error) {
+	if fleetID != "AMR1" {
+		return usecases.ClosureView{}, usecases.ErrFleetNotFound
+	}
+	for _, c := range fakeClosures() {
+		if c.ClosureID == closureID {
+			return c, nil
+		}
+	}
+	return usecases.ClosureView{}, usecases.ErrClosureNotFound
+}
+
+func (fakeReads) Closures(_ context.Context, fleetID string) ([]usecases.ClosureView, error) {
+	if fleetID != "AMR1" {
+		return nil, usecases.ErrFleetNotFound
+	}
+	return fakeClosures(), nil
 }
 
 func (fakeReads) Leg(_ context.Context, _, legID string) (usecases.LegView, error) {
@@ -45,7 +78,8 @@ func (fakeReads) Robot(_ context.Context, _ string, id robot.ID) (usecases.Robot
 	if id.SerialNumber != "R1" {
 		return usecases.RobotView{}, usecases.ErrRobotNotFound
 	}
-	return usecases.RobotView{ID: id, State: "HELD", Connection: "ONLINE", ErrorTypes: []string{"ROBOT_BLOCKED"}, LastSeenAt: t0}, nil
+	return usecases.RobotView{ID: id, State: "HELD", Connection: "ONLINE", ErrorTypes: []string{"ROBOT_BLOCKED"}, LastSeenAt: t0,
+		WaitingForArea: &usecases.WaitingView{AreaID: "DOCK", NodeID: "P1", Since: t0.Add(time.Second), ClosureID: "cl-1", ClosureStatus: "CLEARING"}}, nil
 }
 
 func session(t *testing.T) *sdk.ClientSession {
@@ -84,12 +118,32 @@ func TestEveryToolReadsTheUseCases(t *testing.T) {
 	assertTheRefusalSlugs(t, s)
 }
 
+// assertFleetAreas pins the get_fleet areas: by id, with their kind, their limits (null when
+// none) and the robots inside each as keys, in key order.
+func assertFleetAreas(t *testing.T, areas []any) {
+	t.Helper()
+	if len(areas) != 2 {
+		t.Fatalf("areas = %v", areas)
+	}
+	aisle, dock := areas[0].(map[string]any), areas[1].(map[string]any)
+	if aisle["areaId"] != "AISLE" || aisle["kind"] != "SHARED" || aisle["maxSpeed"] != nil || aisle["maxRobots"] != nil ||
+		len(aisle["robotsInside"].([]any)) != 0 {
+		t.Fatalf("AISLE = %v", aisle)
+	}
+	inside := dock["robotsInside"].([]any)
+	if dock["areaId"] != "DOCK" || dock["kind"] != "ROBOT_ONLY" || dock["maxSpeed"] != 0.5 || dock["maxRobots"] != 2.0 ||
+		len(inside) != 2 || inside[0] != "EMU/R1" || inside[1] != "EMU/R2" {
+		t.Fatalf("DOCK = %v", dock)
+	}
+}
+
 func assertEveryToolReads(t *testing.T, s *sdk.ClientSession) {
 	t.Helper()
 	f, isErr := call(t, s, "get_fleet", map[string]any{"fleetId": "AMR1"})
 	if isErr || f["fleetId"] != "AMR1" || f["mapVersion"] != "v1" || f["capacity"].(map[string]any)["robotsAvailable"] != 1.0 {
 		t.Fatalf("get_fleet = %v", f)
 	}
+	assertFleetAreas(t, f["areas"].([]any))
 	l, isErr := call(t, s, "get_leg", map[string]any{"fleetId": "AMR1", "legId": "leg-1"})
 	if isErr || l["status"] != "FAILED" || l["reason"] != "ROBOT_BLOCKED" || l["robot"] != "EMU/R1" {
 		t.Fatalf("get_leg = %v", l)

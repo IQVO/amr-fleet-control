@@ -30,7 +30,15 @@ import (
 // agentWriteVerbAllowances with the reason.
 var agentWriteVerbs = []string{"Save", "Insert", "Exec", "Begin", "BeginTx", "CopyFrom", "SendBatch", "Enqueue",
 	"Append", "Lock", "Purge", "Delete", "Update",
-	"RequestLeg", "CancelLeg", "HandleState", "HandleConnection", "HandleFactsheet", "Tick", "Recover", "UnitOfWork", "AfterCommit",
+	"RequestLeg", "CancelLeg", "RequestClosure", "ReopenClosure", "HandleState", "HandleConnection", "HandleFactsheet", "Tick", "Recover", "UnitOfWork", "AfterCommit",
+	"Query", "QueryRow", "Acquire", "AcquireFunc", "AcquireAllIdle", "Conn", "PgConn", "ExecParams", "Hijack"}
+
+// agentWriteVerbsPinned is a second, deliberate copy of the list. The fixtures generated from
+// agentWriteVerbs shrink with it, so a verb deleted there would delete its own refusal and nothing
+// would fail; the fixtures generated from this copy do not.
+var agentWriteVerbsPinned = []string{"Save", "Insert", "Exec", "Begin", "BeginTx", "CopyFrom", "SendBatch", "Enqueue",
+	"Append", "Lock", "Purge", "Delete", "Update",
+	"RequestLeg", "CancelLeg", "RequestClosure", "ReopenClosure", "HandleState", "HandleConnection", "HandleFactsheet", "Tick", "Recover", "UnitOfWork", "AfterCommit",
 	"Query", "QueryRow", "Acquire", "AcquireFunc", "AcquireAllIdle", "Conn", "PgConn", "ExecParams", "Hijack"}
 
 // agentWriteVerbAllowances maps an exact selector expression (types.ExprString) to why it is not a write. Empty:
@@ -85,7 +93,11 @@ func TestAgentReadOnlySensorRefusesWriteMethodsAndRawDrivers(t *testing.T) {
 		"a method value of a write":            "package x\n" + pg + "func f() { save := postgres.NewRobots(nil).Save; _ = save }\n",
 		"a write method through a field":       "package x\nfunc (d deps) f() { _, _ = d.pool.Begin(ctx) }\n",
 		"a method expression of a write":       "package x\n" + pg + "var _ = (*postgres.Robots).Save\n",
+		"Save on the closure reader":           "package x\n" + pg + "func f() { _ = postgres.NewClosureReader(nil).Save(ctx, nil) }\n",
+		"Save on a closure reader variable":    "package x\n" + pg + "func f() { r := postgres.NewClosureReader(nil); _ = r.Save(ctx, nil) }\n",
 		"a write use case on the reader":       "package x\nfunc f(r reader) { _, _ = r.RequestLeg(ctx, req) }\n",
+		"a closure request on the reader":      "package x\nfunc f(r reader) { _, _ = r.RequestClosure(ctx, req) }\n",
+		"a reopening on the reader":            "package x\nfunc f(r reader) { _, _ = r.ReopenClosure(ctx, fleet, id) }\n",
 		"the reader's unit of work":            "package x\nfunc f(r reader) { _ = r.UnitOfWork() }\n",
 		// carry (Task 18 review): raw SQL through the pool.
 		"raw SQL through pool.Query":    "package x\n" + pg + "func f() { p, _ := postgres.NewReadOnlyPool(ctx, dsn); _, _ = p.Query(ctx, \"DELETE FROM missions\") }\n",
@@ -98,6 +110,9 @@ func TestAgentReadOnlySensorRefusesWriteMethodsAndRawDrivers(t *testing.T) {
 	for _, verb := range agentWriteVerbs {
 		bad["the write verb "+verb] = "package x\nfunc f(v repo) { _ = v." + verb + " }\n"
 	}
+	for _, verb := range agentWriteVerbsPinned {
+		bad["the write verb "+verb+", written out"] = "package x\nfunc f(v repo) { _ = v." + verb + " }\n"
+	}
 	for name, src := range bad {
 		if got, err := agentSourceViolations(mcpSurface, "fixture.go", src); err != nil || len(got) == 0 {
 			t.Errorf("the sensor does not flag %s (violations=%v, err=%v)", name, got, err)
@@ -106,7 +121,7 @@ func TestAgentReadOnlySensorRefusesWriteMethodsAndRawDrivers(t *testing.T) {
 	// The read wiring, package-qualified slice/time helpers and non-write methods stay allowed.
 	good := "package x\nimport (\n\"slices\"\n\"time\"\n)\n" + pg +
 		"func f() { pool, _ := postgres.NewReadOnlyPool(ctx, dsn); defer pool.Close(); _ = pool.Ping(ctx)\n" +
-		"r, _ := usecases.NewReader(m, usecases.DefaultConfig(), postgres.NewRobots(pool), postgres.NewMissions(pool), clock)\n" +
+		"r, _ := usecases.NewReader(m, usecases.DefaultConfig(), postgres.NewRobots(pool), postgres.NewMissions(pool), postgres.NewReservations(pool), postgres.NewClosureReader(pool), clock)\n" +
 		"_, _ = r.Fleet(ctx, id); _, _ = r.OpenLegs(ctx, id); s := slices.Insert(xs, 0, 1); _ = slices.Delete(s, 0, 1); _ = time.Tick }\n"
 	if got, err := agentSourceViolations(mcpSurface, "fixture.go", good); err != nil || len(got) != 0 {
 		t.Errorf("false positive on the read wiring: %v (err=%v)", got, err)

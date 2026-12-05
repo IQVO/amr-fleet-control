@@ -7,6 +7,7 @@ import (
 
 	"github.com/IQVO/amr-fleet-control/internal/application/fleetrow"
 	"github.com/IQVO/amr-fleet-control/internal/domain/capacity"
+	"github.com/IQVO/amr-fleet-control/internal/domain/closure"
 	"github.com/IQVO/amr-fleet-control/internal/domain/fleetmap"
 	"github.com/IQVO/amr-fleet-control/internal/domain/mission"
 	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
@@ -24,6 +25,8 @@ type unit struct {
 	missions []*mission.Mission
 	dirtyR   map[string]bool
 	dirtyM   map[string]bool
+	closures map[string]*closure.AreaClosure // by area id, loaded only for a map that has areas
+	dirtyC   map[string]bool
 	events   []any
 	sends    []func(context.Context) error
 	ended    []endedLeg
@@ -77,6 +80,9 @@ func (s *Service) load(ctx context.Context) (*unit, error) {
 		u.robots[r.ID().Key()] = r
 		u.keys = append(u.keys, r.ID().Key())
 	}
+	if err := u.loadClosures(ctx); err != nil {
+		return nil, err
+	}
 	return u, nil
 }
 
@@ -98,6 +104,9 @@ func (u *unit) flush() error {
 	u.capacity()
 	u.rec.MapVersion, u.rec.Reservations = u.s.m.Version(), u.fm.State()
 	if err := u.s.d.Fleets.Save(u.ctx, u.s.m.FleetID(), u.rec); err != nil {
+		return err
+	}
+	if err := u.flushClosures(); err != nil {
 		return err
 	}
 	if len(u.events) > 0 {
@@ -232,7 +241,7 @@ func (u *unit) hold(r *robot.Robot) {
 	if r.Node() == "" {
 		return
 	}
-	if err := u.fm.Reserve(key, []string{r.Node()}, nil); err != nil {
+	if err := u.fm.Occupy(key, r.Node()); err != nil {
 		u.s.d.Log.Warn("a robot stands on a node it cannot hold", "robot", sanitizeLog(key), "node", sanitizeLog(r.Node()), "err", sanitizeErr(err))
 	}
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/IQVO/amr-fleet-control/internal/adapters/vda5050"
 	"github.com/IQVO/amr-fleet-control/internal/application/vda"
+	"github.com/IQVO/amr-fleet-control/internal/domain/fleetmap"
 	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
 )
 
@@ -48,6 +49,33 @@ func TestEncodeOrderIsTheVDA5050Wire(t *testing.T) {
 	b, _ = vda5050.EncodeOrder(o, h)
 	if edge := asJSON(t, b).(map[string]any)["edges"].([]any)[0].(map[string]any); edge["maxSpeed"] != nil {
 		t.Fatal("an edge without a speed limit must omit maxSpeed")
+	}
+}
+
+// ADR 0007 decision 4: an edge inside a speed-limited area leaves the codec with the area's speed. The
+// order carries the stored MaxSpeed of Map.Edge (usecases.buildOrder), which New baked the area's limit
+// into; the codec itself does not change.
+func TestEncodeOrderCarriesTheAreaSpeedOfAnEdge(t *testing.T) {
+	m, err := fleetmap.New(fleetmap.Spec{FleetID: "AMR1", MapID: "S1", Version: "v1",
+		Nodes: []fleetmap.Node{{ID: "A", Kind: fleetmap.Waypoint}, {ID: "B", X: 2, Kind: fleetmap.Waypoint}},
+		Edges: []fleetmap.Edge{{ID: "A-B", A: "A", B: "B"}},
+		Areas: []fleetmap.AreaSpec{{ID: "AISLE", Kind: fleetmap.AreaShared, Nodes: []string{"A", "B"},
+			Edges: []string{"A-B"}, MaxSpeed: 0.5}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _ := m.Edge("A-B")
+	b, err := vda5050.EncodeOrder(vda.Order{Robot: r1, OrderID: "leg-1", UpdateID: 1,
+		Nodes: []vda.Node{{ID: "A", Seq: 0, Released: true, X: 0, MapID: "S1", Actions: []vda.Action{}},
+			{ID: "B", Seq: 2, Released: true, X: 2, MapID: "S1", Actions: []vda.Action{}}},
+		Edges: []vda.Edge{{ID: "A-B", Seq: 1, Released: true, Start: "A", End: "B", MaxSpeed: e.MaxSpeed}}},
+		vda5050.NewHeaders().Next("order", r1, at))
+	if err != nil {
+		t.Fatal(err)
+	}
+	edge := asJSON(t, b).(map[string]any)["edges"].([]any)[0].(map[string]any)
+	if edge["maxSpeed"] != 0.5 {
+		t.Fatalf("maxSpeed = %v, want the area's 0.5: %s", edge["maxSpeed"], b)
 	}
 }
 
@@ -133,6 +161,46 @@ func TestDecodeConnectionAndFactsheet(t *testing.T) {
 	if err != nil || f.Robot != r1 || f.Factsheet != (robot.Factsheet{SeriesName: "EMU-AMR", MaxSpeed: 1.5, MaxLoadMass: 50}) {
 		t.Fatalf("factsheet = %+v %v", f, err)
 	}
+}
+
+// ADR 0007 decision 8: the safety state is a fact. A protective field violation and an emergency
+// stop become CRITICAL robot errors of their own type, ahead of the robot's errors[], so that
+// Report.Blocking names the safety state when both are present.
+func TestDecodeStateMapsTheSafetyStateToCriticalErrors(t *testing.T) {
+	var (
+		fieldViolation = robot.Error{Type: "SAFETY_FIELD_VIOLATION", Level: "CRITICAL"}
+		emergencyStop  = robot.Error{Type: "EMERGENCY_STOP", Level: "CRITICAL"}
+		own            = `{"errorType":"ROBOT_BLOCKED","errorLevel":"CRITICAL"}`
+		none           = `,"safetyState":{"activeEmergencyStop":"NONE","fieldViolation":false}`
+	)
+	cases := []struct {
+		name, safety, errors string
+		want                 []robot.Error
+	}{
+		{"a field violation", `,"safetyState":{"activeEmergencyStop":"NONE","fieldViolation":true}`, ``, []robot.Error{fieldViolation}},
+		{"no field violation", none, ``, nil},
+		{"no safety state at all", ``, ``, nil},
+		{"an emergency stop", `,"safetyState":{"activeEmergencyStop":"RED_B_BUTTON","fieldViolation":false}`, ``, []robot.Error{emergencyStop}},
+		{"both, ahead of the robot's own errors", `,"safetyState":{"activeEmergencyStop":"RED_B_BUTTON","fieldViolation":true}`, own,
+			[]robot.Error{fieldViolation, emergencyStop, {Type: "ROBOT_BLOCKED", Level: "CRITICAL"}}},
+		{"the robot's own errors alone", none, own, []robot.Error{{Type: "ROBOT_BLOCKED", Level: "CRITICAL"}}},
+	}
+	for _, c := range cases {
+		st, err := vda5050.DecodeState(stateWithSafety(c.safety, c.errors))
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if !reflect.DeepEqual(st.Report.Errors, c.want) {
+			t.Errorf("%s: errors = %+v, want %+v", c.name, st.Report.Errors, c.want)
+		}
+	}
+}
+
+// stateWithSafety is a minimal state of R1 carrying the given safetyState fragment (a complete
+// `,"safetyState":{...}` member, or "" when absent) and errors array.
+func stateWithSafety(safety, errors string) []byte {
+	return []byte(`{"headerId":0,"timestamp":"2026-11-20T09:00:00.000Z","version":"3.0.0","manufacturer":"EMU","serialNumber":"R1",
+		"powerSupply":{"stateOfCharge":90,"charging":false},"errors":[` + errors + `]` + safety + `}`)
 }
 
 // carry (Task 13 review): battery_percent is published with minimum 0 and maximum 100 (asyncapi RobotStateChanged,

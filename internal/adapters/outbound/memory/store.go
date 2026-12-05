@@ -12,6 +12,7 @@ import (
 
 	"github.com/IQVO/amr-fleet-control/internal/application/fleetrow"
 	"github.com/IQVO/amr-fleet-control/internal/application/idempotency"
+	"github.com/IQVO/amr-fleet-control/internal/domain/closure"
 	"github.com/IQVO/amr-fleet-control/internal/domain/fleetmap"
 	"github.com/IQVO/amr-fleet-control/internal/domain/mission"
 	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
@@ -21,6 +22,7 @@ type tables struct {
 	fleets   map[string]fleetrow.Record
 	robots   map[string]robot.Snapshot
 	missions map[string]mission.State
+	closures map[closureKey]closure.State
 	seq      int64
 	events   []any
 	idem     map[string]idempotency.IdempotencyRecord
@@ -36,7 +38,7 @@ type Store struct {
 
 func NewStore() *Store {
 	return &Store{t: tables{fleets: map[string]fleetrow.Record{}, robots: map[string]robot.Snapshot{},
-		missions: map[string]mission.State{}, idem: map[string]idempotency.IdempotencyRecord{}, tags: map[string]int{}}}
+		missions: map[string]mission.State{}, closures: map[closureKey]closure.State{}, idem: map[string]idempotency.IdempotencyRecord{}, tags: map[string]int{}}}
 }
 
 // Tag records one scratch write inside the caller's unit of work (the replay-class test's Write).
@@ -59,10 +61,18 @@ func (s *Store) with(fn func(t *tables)) {
 }
 
 func (t tables) clone() tables {
-	c := tables{fleets: map[string]fleetrow.Record{}, robots: maps.Clone(t.robots), missions: maps.Clone(t.missions),
+	c := tables{fleets: map[string]fleetrow.Record{}, robots: maps.Clone(t.robots), missions: maps.Clone(t.missions), closures: cloneClosures(t.closures),
 		seq: t.seq, events: append([]any(nil), t.events...), idem: maps.Clone(t.idem), tags: maps.Clone(t.tags)}
 	for k, v := range t.fleets {
 		c.fleets[k] = cloneRecord(v)
+	}
+	return c
+}
+
+func cloneClosures(m map[closureKey]closure.State) map[closureKey]closure.State {
+	c := make(map[closureKey]closure.State, len(m))
+	for k, v := range m {
+		c[k] = cloneClosure(v)
 	}
 	return c
 }

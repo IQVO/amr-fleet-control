@@ -18,6 +18,7 @@ var errorCatalogue = []struct {
 	{usecases.ErrFleetNotFound, "fleet-not-found"},
 	{usecases.ErrLegNotFound, "leg-not-found"},
 	{usecases.ErrRobotNotFound, "robot-not-found"},
+	{usecases.ErrClosureNotFound, "closure-not-found"},
 	{robot.ErrInvalidRobot, "validation-failed"},
 }
 

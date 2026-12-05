@@ -27,6 +27,7 @@ func TestEveryTypedReadErrorMapsToItsExactProblem(t *testing.T) {
 		{usecases.ErrFleetNotFound, "not-found", "fleet-not-found", "Fleet not found", 404},
 		{usecases.ErrLegNotFound, "not-found", "leg-not-found", "Leg not found", 404},
 		{usecases.ErrRobotNotFound, "not-found", "robot-not-found", "Robot not found", 404},
+		{usecases.ErrClosureNotFound, "not-found", "closure-not-found", "Closure not found", 404},
 	}
 	if len(cases) != len(useCaseProblems) {
 		t.Fatalf("useCaseProblems has %d entries, the table pins %d: pin the new one here", len(useCaseProblems), len(cases))

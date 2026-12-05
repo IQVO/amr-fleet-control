@@ -30,16 +30,16 @@ func star(t *testing.T, kind fleetmap.NodeKind, spokes map[string]float64) *flee
 func TestChooseNeverTakesALongerRouteForAFullerBattery(t *testing.T) {
 	m := floor(t)
 	cands := []dispatch.Candidate{{Robot: id("R1"), Node: "P1", Battery: 30}, {Robot: id("R3"), Node: "P3", Battery: 90}}
-	if c, ok := dispatch.Choose(m, "ST1", cands); !ok || c.Robot != id("R1") {
+	if c, ok := dispatch.Choose(m, "ST1", cands, nil); !ok || c.Robot != id("R1") {
 		t.Fatalf("Choose = %+v, want R1 (P1 is 8 m from ST1, P3 12 m, whatever the battery)", c)
 	}
 	near := star(t, fleetmap.Parking, map[string]float64{"A": 2, "B": -(2 + 0.5e-9), "C": -(2 - 0.5e-9)})
 	within := []dispatch.Candidate{{Robot: id("R1"), Node: "A", Battery: 30}, {Robot: id("R2"), Node: "B", Battery: 90}}
-	if c, _ := dispatch.Choose(near, "X", within); c.Robot != id("R2") {
+	if c, _ := dispatch.Choose(near, "X", within, nil); c.Robot != id("R2") {
 		t.Fatalf("0.5e-9 m farther is the same distance, the fuller battery wins: got %+v", c)
 	}
 	nearer := []dispatch.Candidate{{Robot: id("R1"), Node: "A", Battery: 90}, {Robot: id("R2"), Node: "C", Battery: 30}}
-	if c, _ := dispatch.Choose(near, "X", nearer); c.Robot != id("R1") {
+	if c, _ := dispatch.Choose(near, "X", nearer, nil); c.Robot != id("R1") {
 		t.Fatalf("0.5e-9 m nearer is the same distance, the fuller battery wins: got %+v", c)
 	}
 }
@@ -48,7 +48,7 @@ func TestChooseNeverTakesALongerRouteForAFullerBattery(t *testing.T) {
 // both 4 m; P2 (2 m) is taken.
 func TestNearestFreeResolvesEqualDistancesToTheLowerID(t *testing.T) {
 	m := floor(t)
-	if n, ok := dispatch.NearestFree(m, "B", fleetmap.Parking, func(id string) bool { return id != "P2" }); !ok || n != "P1" {
+	if n, ok := dispatch.NearestFree(m, "B", fleetmap.Parking, nil, func(id string) bool { return id != "P2" }); !ok || n != "P1" {
 		t.Fatalf("NearestFree from B without P2 = %q %v, want P1", n, ok)
 	}
 }

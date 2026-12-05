@@ -41,7 +41,14 @@ body is `409 idempotency-key-reused`. Only 2xx and FINAL refusals are stored (24
 `invalid-parameter`, `leg-not-found`. RETRYABLE refusals release the key, so a retry under the same key executes
 again: `fleet-not-found`, `robot-not-found`, `unknown-handoff-point`, `handoff-unreachable` (the map file and the
 robot registry can change inside the window), `container-busy`, `fleet-unavailable`, `leg-not-cancellable`,
-`leg-ended`.
+`leg-ended`, and for the closure of an area (ADR 0008) `area-not-found` (a new map version may add the area),
+`area-already-closing` (another closure holds the area, a state that changes), `closure-not-found` and, on
+`POST /fleets/{fleetId}/legs`, `area-closed` (a handoff point of the leg is in a closing area).
+
+**Area closures.** `POST /fleets/{fleetId}/area-closures` starts closing one traffic area: `202`, the closure is
+`CLEARING` until no robot is inside, then `CLOSED`; a robot inside is never evicted. The same `closure_id` again is
+the same answer. `POST .../area-closures/{closureId}/reopening` opens the area again (`200`, also for a closure that
+is already `OPEN`). The closures are read one by id, listed for the fleet and per area on the fleet read.
 
 **Errors** are RFC 9457 `application/problem+json` with a stable `code`. No authentication (fleet rule).
 

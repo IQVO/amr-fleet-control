@@ -18,10 +18,15 @@
 #
 # The application layer has ONE use-case type, usecases.Service (domain-model.md:
 # "one Service"); the entry point is its method named in the triggers.
-# Every write goes through one fleet unit of work; the 7 facts are raised there.
-# The REST writes (requestLeg, cancelLeg) are called by material-flow-control
-# (ADR 0006: writes belong to material-flow-control alone); the MCP tools and A2A
-# skills are read-only (authority L1) and trigger nothing.
+# Every write goes through one fleet unit of work; the 11 facts are raised there. The closure facts
+# TrafficAreaClosed, TrafficAreaClosureReverted and TrafficAreaClearanceStalled are raised by the tick
+# alone (FleetLink.Tick); TrafficAreaReopened is raised by the reopening of a closure
+# (reopenAreaClosure), whose unit also runs the scheduler, so the facts the scheduler raises (LegAssigned,
+# RobotStateChanged, FleetCapacityChanged, DeadlockDetected) name the reopening among their triggers too.
+# The REST writes (requestLeg, cancelLeg, requestAreaClosure, reopenAreaClosure) are called by
+# material-flow-control (ADR 0006: writes belong to material-flow-control alone); requestAreaClosure
+# raises no fact itself (the tick closes the area); the MCP tools and A2A skills are read-only
+# (authority L1) and trigger nothing.
 apiVersion: warehouse/interactions/v1
 application: ../application.yaml
 
@@ -42,6 +47,7 @@ interactions:
       triggers:
         - { kind: api, via: rest, ref: requestLeg, actor: system }
         - { kind: api, via: rest, ref: cancelLeg, actor: system }
+        - { kind: api, via: rest, ref: reopenAreaClosure, actor: system }
         - { kind: schedule, ref: FleetLink.Tick, actor: system }
         - { kind: schedule, ref: FleetLink.HandleState, actor: system }
         - { kind: schedule, ref: FleetLink.HandleConnection, actor: system }
@@ -63,6 +69,7 @@ interactions:
       triggers:
         - { kind: api, via: rest, ref: requestLeg, actor: system }
         - { kind: api, via: rest, ref: cancelLeg, actor: system }
+        - { kind: api, via: rest, ref: reopenAreaClosure, actor: system }
         - { kind: schedule, ref: FleetLink.Tick, actor: system }
         - { kind: schedule, ref: FleetLink.HandleState, actor: system }
         - { kind: schedule, ref: FleetLink.HandleConnection, actor: system }
@@ -194,6 +201,7 @@ interactions:
       triggers:
         - { kind: api, via: rest, ref: requestLeg, actor: system }
         - { kind: api, via: rest, ref: cancelLeg, actor: system }
+        - { kind: api, via: rest, ref: reopenAreaClosure, actor: system }
         - { kind: schedule, ref: FleetLink.Tick, actor: system }
         - { kind: schedule, ref: FleetLink.HandleState, actor: system }
         - { kind: schedule, ref: FleetLink.HandleConnection, actor: system }
@@ -215,6 +223,7 @@ interactions:
       triggers:
         - { kind: api, via: rest, ref: requestLeg, actor: system }
         - { kind: api, via: rest, ref: cancelLeg, actor: system }
+        - { kind: api, via: rest, ref: reopenAreaClosure, actor: system }
         - { kind: schedule, ref: FleetLink.Tick, actor: system }
         - { kind: schedule, ref: FleetLink.HandleState, actor: system }
         - { kind: schedule, ref: FleetLink.HandleConnection, actor: system }
@@ -238,6 +247,7 @@ interactions:
       triggers:
         - { kind: api, via: rest, ref: requestLeg, actor: system }
         - { kind: api, via: rest, ref: cancelLeg, actor: system }
+        - { kind: api, via: rest, ref: reopenAreaClosure, actor: system }
         - { kind: schedule, ref: FleetLink.Tick, actor: system }
         - { kind: schedule, ref: FleetLink.HandleState, actor: system }
         - { kind: schedule, ref: FleetLink.HandleConnection, actor: system }
@@ -260,6 +270,7 @@ interactions:
       triggers:
         - { kind: api, via: rest, ref: requestLeg, actor: system }
         - { kind: api, via: rest, ref: cancelLeg, actor: system }
+        - { kind: api, via: rest, ref: reopenAreaClosure, actor: system }
         - { kind: schedule, ref: FleetLink.Tick, actor: system }
         - { kind: schedule, ref: FleetLink.HandleState, actor: system }
         - { kind: schedule, ref: FleetLink.HandleConnection, actor: system }
@@ -284,6 +295,7 @@ interactions:
       triggers:
         - { kind: api, via: rest, ref: requestLeg, actor: system }
         - { kind: api, via: rest, ref: cancelLeg, actor: system }
+        - { kind: api, via: rest, ref: reopenAreaClosure, actor: system }
         - { kind: schedule, ref: FleetLink.Tick, actor: system }
         - { kind: schedule, ref: FleetLink.HandleState, actor: system }
         - { kind: schedule, ref: FleetLink.HandleConnection, actor: system }
@@ -305,11 +317,145 @@ interactions:
       triggers:
         - { kind: api, via: rest, ref: requestLeg, actor: system }
         - { kind: api, via: rest, ref: cancelLeg, actor: system }
+        - { kind: api, via: rest, ref: reopenAreaClosure, actor: system }
         - { kind: schedule, ref: FleetLink.Tick, actor: system }
         - { kind: schedule, ref: FleetLink.HandleState, actor: system }
         - { kind: schedule, ref: FleetLink.HandleConnection, actor: system }
         - { kind: schedule, ref: Service.Recover, actor: system }
       purpose: "Analytics copy of DeadlockDetected (same id, type and data) for the data platform."
+      criticality: best-effort
+      onFailure: outbox-retry
+  # --- TrafficAreaClosed
+  - id: service-publish-area-closed
+    technology: event.publish
+    operation:
+      asset: amr-fleet-control/asyncapi
+      id: receiveAmrFleetControlEvents
+      effect: write
+      event: { channel: warehouse.amr-fleet-control.events, type: com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClosed }
+    business:
+      capability: fleet-control.traffic-control
+      process: area-closure
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: FleetLink.Tick, actor: system }
+      purpose: "The tick closed an area: the closure was CLEARING and no robot is inside any longer. The fact for the area restriction of the fleet that asked for the closure."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: service-publish-area-closed-analytics
+    technology: event.publish
+    operation:
+      asset: amr-fleet-control/asyncapi
+      id: receiveAmrFleetControlAnalytics
+      effect: write
+      event: { channel: warehouse.amr-fleet-control.analytics, type: com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClosed }
+    business:
+      capability: fleet-control.traffic-control
+      process: area-closure
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: FleetLink.Tick, actor: system }
+      purpose: "Analytics copy of TrafficAreaClosed (same id, type and data) for the data platform."
+      criticality: best-effort
+      onFailure: outbox-retry
+  # --- TrafficAreaClosureReverted
+  - id: service-publish-area-closure-reverted
+    technology: event.publish
+    operation:
+      asset: amr-fleet-control/asyncapi
+      id: receiveAmrFleetControlEvents
+      effect: write
+      event: { channel: warehouse.amr-fleet-control.events, type: com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClosureReverted }
+    business:
+      capability: fleet-control.traffic-control
+      process: area-closure
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: FleetLink.Tick, actor: system }
+      purpose: "The tick found a robot inside an area that was CLOSED and put the closure back to CLEARING; the fact names the robots inside."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: service-publish-area-closure-reverted-analytics
+    technology: event.publish
+    operation:
+      asset: amr-fleet-control/asyncapi
+      id: receiveAmrFleetControlAnalytics
+      effect: write
+      event: { channel: warehouse.amr-fleet-control.analytics, type: com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClosureReverted }
+    business:
+      capability: fleet-control.traffic-control
+      process: area-closure
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: FleetLink.Tick, actor: system }
+      purpose: "Analytics copy of TrafficAreaClosureReverted (same id, type and data) for the data platform."
+      criticality: best-effort
+      onFailure: outbox-retry
+  # --- TrafficAreaClearanceStalled
+  - id: service-publish-area-clearance-stalled
+    technology: event.publish
+    operation:
+      asset: amr-fleet-control/asyncapi
+      id: receiveAmrFleetControlEvents
+      effect: write
+      event: { channel: warehouse.amr-fleet-control.events, type: com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClearanceStalled }
+    business:
+      capability: fleet-control.traffic-control
+      process: area-closure
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: FleetLink.Tick, actor: system }
+      purpose: "The tick found an area still CLEARING after AREA_CLEARANCE_TIMEOUT_SECONDS; raised once per clearing period, naming the robots still inside."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: service-publish-area-clearance-stalled-analytics
+    technology: event.publish
+    operation:
+      asset: amr-fleet-control/asyncapi
+      id: receiveAmrFleetControlAnalytics
+      effect: write
+      event: { channel: warehouse.amr-fleet-control.analytics, type: com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClearanceStalled }
+    business:
+      capability: fleet-control.traffic-control
+      process: area-closure
+      useCase: Service
+      triggers:
+        - { kind: schedule, ref: FleetLink.Tick, actor: system }
+      purpose: "Analytics copy of TrafficAreaClearanceStalled (same id, type and data) for the data platform."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- TrafficAreaReopened
+  - id: service-publish-area-reopened
+    technology: event.publish
+    operation:
+      asset: amr-fleet-control/asyncapi
+      id: receiveAmrFleetControlEvents
+      effect: write
+      event: { channel: warehouse.amr-fleet-control.events, type: com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaReopened }
+    business:
+      capability: fleet-control.traffic-control
+      process: area-closure
+      useCase: Service
+      triggers:
+        - { kind: api, via: rest, ref: reopenAreaClosure, actor: system }
+      purpose: "A closure was reopened: the area is open to traffic again. The fact for the area restriction of the fleet that asked for the closure to be lifted."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: service-publish-area-reopened-analytics
+    technology: event.publish
+    operation:
+      asset: amr-fleet-control/asyncapi
+      id: receiveAmrFleetControlAnalytics
+      effect: write
+      event: { channel: warehouse.amr-fleet-control.analytics, type: com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaReopened }
+    business:
+      capability: fleet-control.traffic-control
+      process: area-closure
+      useCase: Service
+      triggers:
+        - { kind: api, via: rest, ref: reopenAreaClosure, actor: system }
+      purpose: "Analytics copy of TrafficAreaReopened (same id, type and data) for the data platform."
       criticality: best-effort
       onFailure: outbox-retry
 

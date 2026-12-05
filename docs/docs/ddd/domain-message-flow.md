@@ -2,7 +2,7 @@
 id: domain-message-flow
 title: Domain Message Flow
 sidebar_label: Domain Message Flow
-description: "A leg end to end, from the REST request to LegCompleted, and the failure path."
+description: "A leg end to end, from the REST request to LegCompleted, the wait at an area, and the failure path."
 ---
 
 # Domain Message Flow
@@ -38,6 +38,53 @@ sequenceDiagram
 
 Each arrow into the API is one fleet unit of work; each arrow to the robot is sent from the after-commit hook of the
 unit that queued it, so a rolled-back write sends nothing.
+
+## The wait at an area
+
+A traffic area with a robot limit admits a robot only while fewer than the limit hold an element of it, and a
+closing area admits nobody from outside (ADR 0007 decision 5). The same admission rule answers
+`FleetMap.Reserve` and the advisory window, so the window stops a base before the area's first element and the
+robot waits at the end of its base, as it does for a node held by another robot:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant R as robot EMU/R3 (outside the area)
+  participant API as amr-fleet-control (cmd/api)
+  participant FM as FleetMap (reservations)
+  R->>API: state (reached N0, the node before the area)
+  API->>FM: window: next node M1 lies in the area; Refused(R3, M1)?
+  FM-->>API: refused: blocker = first robot inside by key (full area) or area:<areaId> (closing)
+  API->>DB: wait of R3: node M1, blocker, since now (the base is not extended)
+  Note over R,API: no order: the robot keeps its base; a wait for an area closes no wait-for cycle
+  R->>API: state of a robot that left the area (or the area reopened)
+  API->>FM: window: M1 admitted; Reserve the stretch
+  API->>R: order update (base extended into the area, orderUpdateId + 1); the wait clears
+```
+
+Routes and targets consult the rule too: a robot never plans through an area it may not enter (unless it is
+inside it, on its way out), and no parking node and no charger inside a closing area is offered as a target.
+
+## An area closes
+
+A closure request only records the closure as `CLEARING`; every later unit of work applies it to the fleet map, so
+the tick that follows keeps outsiders out and drains the robots inside:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant M as material-flow-control
+  participant API as amr-fleet-control (cmd/api)
+  participant DB as database (area_closures, fleet row, outbox)
+  M->>API: RequestClosure(closure id, area, reason)
+  API->>DB: closure CLEARING (nothing raised)
+  Note over API: every next unit loads the rows and tells the fleet map: the area is closing
+  API->>API: tick: schedule (a robot parked in the area is sent to a parking outside; queued legs touching it wait)
+  API->>API: tick: clearance (nobody inside: CLOSED; robots inside after the timeout: stall, once)
+  API->>DB: closure row, then the fact in the outbox (TrafficAreaClosed / TrafficAreaClearanceStalled)
+  M->>API: ReopenClosure(closure id)
+  API->>DB: TrafficAreaReopened first, then the schedule releases the waiting legs in the same unit
+```
 
 ## The failure path
 

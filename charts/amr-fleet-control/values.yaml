@@ -78,6 +78,7 @@ config:
   deadlockTimeoutSeconds: "60"
   robotBlockedTimeoutSeconds: "60"
   robotOfflineTimeoutSeconds: "60"
+  areaClearanceTimeoutSeconds: "60"
 
 # Observability (ADR 0005): OTLP/gRPC to the fleet Collector. enabled=false renders no OTEL_* variable and
 # the binaries keep telemetry off (an empty endpoint is off). The mcp and a2a components get

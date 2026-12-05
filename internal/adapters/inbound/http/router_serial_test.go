@@ -116,7 +116,7 @@ func newGatedAPI(t *testing.T, down ports.Downlink, inside func(http.Handler) ht
 	s := memory.NewStore()
 	clock, uow := memory.NewClock(t0), &hooksAfterCommit{inner: memory.NewUnitOfWork(s)}
 	svc, err := usecases.NewService(m, usecases.DefaultConfig(), usecases.Deps{UoW: uow, Fleets: memory.NewFleets(s),
-		Robots: memory.NewRobots(s), Missions: memory.NewMissions(s), Sink: memory.NewEvents(s), Downlink: down, Clock: clock,
+		Robots: memory.NewRobots(s), Missions: memory.NewMissions(s), Closures: memory.NewClosures(s), Sink: memory.NewEvents(s), Downlink: down, Clock: clock,
 		IDs: memory.NewIDs("u"), Metrics: memory.NewMetrics(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)

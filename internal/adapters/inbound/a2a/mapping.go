@@ -45,6 +45,7 @@ var useCaseProblems = []struct {
 	{usecases.ErrFleetNotFound, problem{Type: "not-found", Code: "fleet-not-found", Title: "Fleet not found", Status: 404}},
 	{usecases.ErrLegNotFound, problem{Type: "not-found", Code: "leg-not-found", Title: "Leg not found", Status: 404}},
 	{usecases.ErrRobotNotFound, problem{Type: "not-found", Code: "robot-not-found", Title: "Robot not found", Status: 404}},
+	{usecases.ErrClosureNotFound, problem{Type: "not-found", Code: "closure-not-found", Title: "Closure not found", Status: 404}},
 }
 
 // problemFromUseCase maps a read error: a typed error keeps its slug and message; anything else is logged and

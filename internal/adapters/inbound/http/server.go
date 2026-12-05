@@ -49,12 +49,16 @@ func NewRouter(s *Server, logger *slog.Logger) http.Handler {
 	r.Get("/fleets/{fleetId}", s.handleGetFleet)
 	r.Get("/fleets/{fleetId}/legs/{legId}", s.handleGetLeg)
 	r.Get("/fleets/{fleetId}/robots/{manufacturer}/{serialNumber}", s.handleGetRobot)
+	r.Get("/fleets/{fleetId}/area-closures", s.handleListAreaClosures)
+	r.Get("/fleets/{fleetId}/area-closures/{closureId}", s.handleGetAreaClosure)
 	r.Group(func(r chi.Router) {
 		if s.Idempotency != nil {
 			r.Use(s.Idempotency)
 		}
 		r.Post("/fleets/{fleetId}/legs", s.handleRequestLeg)
 		r.Post("/fleets/{fleetId}/legs/{legId}/cancellation", s.handleCancelLeg)
+		r.Post("/fleets/{fleetId}/area-closures", s.handleRequestAreaClosure)
+		r.Post("/fleets/{fleetId}/area-closures/{closureId}/reopening", s.handleReopenAreaClosure)
 	})
 	logger.Debug("router built")
 	return r

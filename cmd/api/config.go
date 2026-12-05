@@ -89,7 +89,8 @@ func loadConfig(getenv func(string) string) (config, error) {
 			StaleAfter: r.seconds("ROBOT_STALE_AFTER_SECONDS", 90), ResendAfter: r.seconds("ORDER_RESEND_AFTER_SECONDS", 5),
 			ResendLimit: r.atLeast("ORDER_RESEND_LIMIT", d.ResendLimit, 1), RerouteAfter: r.seconds("REROUTE_AFTER_SECONDS", 10),
 			DeadlockTimeout: r.seconds("DEADLOCK_TIMEOUT_SECONDS", 60), BlockedTimeout: r.seconds("ROBOT_BLOCKED_TIMEOUT_SECONDS", 60),
-			OfflineTimeout: r.seconds("ROBOT_OFFLINE_TIMEOUT_SECONDS", 60)}}
+			OfflineTimeout:   r.seconds("ROBOT_OFFLINE_TIMEOUT_SECONDS", 60),
+			ClearanceTimeout: r.seconds("AREA_CLEARANCE_TIMEOUT_SECONDS", 60)}}
 	for _, b := range strings.Split(getenv("KAFKA_BROKERS"), ",") {
 		if b = strings.TrimSpace(b); b != "" {
 			c.Brokers = append(c.Brokers, b)

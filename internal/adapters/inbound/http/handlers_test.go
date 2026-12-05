@@ -20,6 +20,7 @@ import (
 	"github.com/IQVO/amr-fleet-control/internal/application/usecases"
 	"github.com/IQVO/amr-fleet-control/internal/application/vda"
 	"github.com/IQVO/amr-fleet-control/internal/config"
+	"github.com/IQVO/amr-fleet-control/internal/domain/fleetmap"
 	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
 )
 
@@ -41,10 +42,16 @@ func newAPI(t *testing.T, robots ...string) *api {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return newAPIOn(t, m, robots...)
+}
+
+// newAPIOn is newAPI over m.
+func newAPIOn(t *testing.T, m *fleetmap.Map, robots ...string) *api {
+	t.Helper()
 	s := memory.NewStore()
 	uow, clock, down := memory.NewUnitOfWork(s), memory.NewClock(t0), memory.NewDownlink()
 	svc, err := usecases.NewService(m, usecases.DefaultConfig(), usecases.Deps{UoW: uow, Fleets: memory.NewFleets(s), Robots: memory.NewRobots(s),
-		Missions: memory.NewMissions(s), Sink: memory.NewEvents(s), Downlink: down, Clock: clock, IDs: memory.NewIDs("u"),
+		Missions: memory.NewMissions(s), Closures: memory.NewClosures(s), Sink: memory.NewEvents(s), Downlink: down, Clock: clock, IDs: memory.NewIDs("u"),
 		Metrics: memory.NewMetrics(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
@@ -263,6 +270,66 @@ func checkRobotView(t *testing.T, a *api) {
 	}
 	if _, ok := r["factsheet"]; ok {
 		t.Fatal("a robot without a factsheet must omit it")
+	}
+}
+
+// areaMap is a small floor with two traffic areas (ADR 0007): DOCK over the parking nodes P1 and
+// P2, robot-only, 0.5 m/s, at most 2 robots; AISLE over the waypoint A, shared, no limit.
+func areaMap(t *testing.T) *fleetmap.Map {
+	t.Helper()
+	m, err := fleetmap.New(fleetmap.Spec{FleetID: "AMR1", MapID: "S1", Version: "v1",
+		Nodes: []fleetmap.Node{{ID: "P1", Kind: fleetmap.Parking}, {ID: "P2", X: 2, Kind: fleetmap.Parking},
+			{ID: "A", X: 1, Y: 2, Kind: fleetmap.Waypoint}, {ID: "ST1", X: 1, Y: 4, Kind: fleetmap.Station, HandoffPoint: "ST1"}},
+		Edges: []fleetmap.Edge{{ID: "P1-A", A: "P1", B: "A"}, {ID: "P2-A", A: "P2", B: "A"}, {ID: "A-ST1", A: "A", B: "ST1"}},
+		Areas: []fleetmap.AreaSpec{{ID: "DOCK", Kind: fleetmap.AreaRobotOnly, Nodes: []string{"P1", "P2"}, MaxSpeed: 0.5, MaxRobots: 2},
+			{ID: "AISLE", Kind: fleetmap.AreaShared, Nodes: []string{"A"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// The fleet answer lists the map's areas by id with their limits (null when the map has none) and
+// the robots holding an element of each, in key order.
+func TestTheFleetAnswerListsTheAreas(t *testing.T) {
+	a := newAPIOn(t, areaMap(t), "R2", "R1") // R2 stands on P1 and R1 on P2: both inside DOCK
+	rec := a.do("GET", "/fleets/AMR1", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET fleet = %d %s", rec.Code, rec.Body)
+	}
+	areas, ok := decode(t, rec)["areas"].([]any)
+	if !ok || len(areas) != 2 {
+		t.Fatalf("areas = %v", decode(t, rec)["areas"])
+	}
+	checkAreaAnswer(t, areas[0].(map[string]any), "AISLE", "SHARED", nil, nil, "")
+	checkAreaAnswer(t, areas[1].(map[string]any), "DOCK", "ROBOT_ONLY", 0.5, 2.0, "EMU/R1 EMU/R2")
+}
+
+func checkAreaAnswer(t *testing.T, got map[string]any, id, kind string, speed, robots any, inside string) {
+	t.Helper()
+	keys := []string{}
+	for _, r := range got["robots_inside"].([]any) {
+		keys = append(keys, r.(map[string]any)["manufacturer"].(string)+"/"+r.(map[string]any)["serial_number"].(string))
+	}
+	if got["area_id"] != id || got["kind"] != kind || got["max_speed"] != speed || got["max_robots"] != robots || strings.Join(keys, " ") != inside {
+		t.Fatalf("area = %v, want %s %s %v %v %q", got, id, kind, speed, robots, inside)
+	}
+}
+
+// A map WITHOUT traffic areas (every deployed map today) answers `areas: []`, never null: the OpenAPI
+// Fleet schema declares `areas` a required array (apis/openapi.yaml), and every fleet answer carries it.
+func TestTheFleetAnswerListsAnEmptyAreaArrayForAMapWithoutAreas(t *testing.T) {
+	a := newAPI(t, "R1")
+	rec := a.do("GET", "/fleets/AMR1", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET fleet = %d %s", rec.Code, rec.Body)
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+		t.Fatal(err)
+	}
+	if areas, ok := raw["areas"]; !ok || string(areas) != "[]" {
+		t.Fatalf("areas = %s (present=%v), want []", areas, ok)
 	}
 }
 

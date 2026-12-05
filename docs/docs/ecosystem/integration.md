@@ -32,10 +32,14 @@ Bodies snake_case; errors RFC 9457 `application/problem+json` with `code`.
 | `POST /fleets/{fleetId}/legs/{legId}/cancellation` | `CancelLeg` | none (empty body) | `200` `Leg` status `CANCELLED`; `202` `Leg` status `CANCEL_REQUESTED` | `invalid-parameter` 400 F, `fleet-not-found` 404 R, `leg-not-found` 404 F, `leg-not-cancellable` 409 R (PICKED_UP), `leg-ended` 409 R |
 | `GET /fleets/{fleetId}` | `Fleet` | - | `200` `Fleet` | `invalid-parameter` 400, `fleet-not-found` 404 |
 | `GET /fleets/{fleetId}/robots/{manufacturer}/{serialNumber}` | `Robot` | - | `200` `Robot` | `invalid-parameter` 400, `fleet-not-found` 404, `robot-not-found` 404 |
+| `POST /fleets/{fleetId}/area-closures` | `RequestClosure` | `{"closure_id", "area_id", "reason"}` | `202` the closure (`CLEARING`) + `Location: /fleets/{fleetId}/area-closures/{closureId}` | `bad-request` 400 F, `invalid-parameter` 400 F (an empty or over-long field, a blank reason, another area's closure id), `fleet-not-found` 404 R, `area-not-found` 422 R, `area-already-closing` 409 R |
+| `GET /fleets/{fleetId}/area-closures` | `Closures` | - | `200` `{items}` of every closure row, by area id | `invalid-parameter` 400, `fleet-not-found` 404 |
+| `GET /fleets/{fleetId}/area-closures/{closureId}` | `Closure` | - | `200` the closure | `invalid-parameter` 400, `fleet-not-found` 404, `closure-not-found` 404 R |
+| `POST /fleets/{fleetId}/area-closures/{closureId}/reopening` | `ReopenClosure` | none (a body is ignored) | `200` the closure `OPEN`, also when it already was | `invalid-parameter` 400 F, `fleet-not-found` 404 R, `closure-not-found` 404 R |
 | `GET /healthz`, `GET /readyz` | probes | - | `200` | `503` while draining or a dependency (Postgres, Kafka, MQTT) is down |
 
 Common: `idempotency-key-required` 400 F, `idempotency-key-reused` 409 F, `internal-error` 500 R (never stored),
-`dependency-unavailable` 503 R. F = FINAL (stored, replayed), R = RETRYABLE (key released, a retry executes).
+`dependency-unavailable` 503 R; `POST /fleets/{fleetId}/legs` also answers `area-closed` 422 R when a pickup or drop is in a closing area. F = FINAL (stored, replayed), R = RETRYABLE (key released, a retry executes).
 
 This is the plan's relationship-4 table as built: ruling P3-R13 made every refusal decided by configuration that can
 change inside the 24-hour replay window (`fleet-not-found`, `unknown-handoff-point`, `handoff-unreachable`) and
@@ -55,7 +59,7 @@ The ACL that would translate facility-layout's travel graph is a later plan (dec
 travel-graph event, and its graph has no coordinates and no AMR node kinds. Until then the deployment owns the map
 file (`AMR_MAP_FILE`), versioned and pinned per mission.
 
-## Outbound: the seven events
+## Outbound: the eleven events
 
 Published through the outbox to `warehouse.amr-fleet-control.events` and, under the same `id`, to
 `warehouse.amr-fleet-control.analytics` ([events](/docs/api-reference/events)). amr-fleet-control consumes no Kafka
@@ -67,12 +71,13 @@ topic.
 | `FleetCapacityChanged` | material-flow-control: its subsystem capacity view |
 | `LegFailed` with `ROBOT_BLOCKED`, `DeadlockDetected` | exception-management (WCS plan 05, relationship 8): designed for, not consumed yet |
 | `RobotStateChanged` | no consumer yet (material-flow-control skips it) |
+| `TrafficAreaClosed`, `TrafficAreaClosureReverted`, `TrafficAreaReopened`, `TrafficAreaClearanceStalled` | no consumer yet: material-flow-control reads them on demand once it asks for an area to be closed |
 
 material-flow-control's own asyncapi declares the five types it reads, so they carry no `x-no-consumer-reason`;
-`RobotStateChanged` and `DeadlockDetected` keep one until a consumer declares them.
+`RobotStateChanged`, `DeadlockDetected` and the four traffic-area facts keep one until a consumer declares them.
 
 ## Read-only consumers
 
 warehouse-ops-agent and warehouse-console read through `cmd/mcp` (Kong `/api/mcp/amr-fleet-control`, rewritten to
 `/mcp`) and `cmd/a2a` (Kong `/api/a2a/amr-fleet-control`, rewritten to `/`), authority L1 ([MCP and A2A](/docs/mcp/tools)). Neither can request or cancel a
-leg: that is material-flow-control's REST call.
+leg or close or reopen an area: those are material-flow-control's REST calls.

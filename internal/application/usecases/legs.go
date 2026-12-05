@@ -33,6 +33,9 @@ func (s *Service) RequestLeg(ctx context.Context, req LegRequest) (LegView, erro
 	}
 	var view LegView
 	err := s.inFleet(ctx, func(u *unit) error {
+		if err := u.refuseClosingHandoffs(req.From, pickup, req.To, drop); err != nil {
+			return err
+		}
 		if !u.anyOnline() {
 			return ErrFleetUnavailable
 		}

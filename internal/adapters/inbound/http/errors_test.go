@@ -21,6 +21,10 @@ func TestTheProblemCatalogueIsTheRelationship4Table(t *testing.T) {
 		"unknown-handoff-point": {422, "RETRYABLE"}, "handoff-unreachable": {422, "RETRYABLE"},
 		"container-busy": {422, "RETRYABLE"}, "fleet-unavailable": {422, "RETRYABLE"},
 		"leg-not-cancellable": {409, "RETRYABLE"}, "leg-ended": {409, "RETRYABLE"},
+		// Area closures: each refusal names state that changes (a new map version, another closure reopened, an area
+		// reopening), so none is replayed for 24 hours. invalid-parameter stays FINAL: a request that can never succeed.
+		"area-not-found": {422, "RETRYABLE"}, "area-already-closing": {409, "RETRYABLE"}, "closure-not-found": {404, "RETRYABLE"},
+		"area-closed": {422, "RETRYABLE"},
 	}
 	got := ahttp.Catalogue()
 	if len(got) != len(want) {

@@ -1,0 +1,70 @@
+---
+id: list-area-closures
+title: "List the closures of the fleet"
+description: "Every closure row of the fleet in area id order, the `OPEN` ones too (a row is never deleted, so an `OPEN` row is the history of its area), and the rows of areas the map no longer has, with nobody inside. `items` is `[]` when there are none. Not paginated: bounded by the map's areas."
+sidebar_label: "List the closures of the fleet"
+hide_title: true
+hide_table_of_contents: true
+api: eJztWF9z27gR/yo7eDlLpWjF40xz9Et1jpPx1HVSJ7mbTuQJIXIl4gICDABa5nj03TsLgJRkKe2lL325J8sE9v9i97f7xHSDhjuh1XXJMiaFdTOD/FJq2xq0LGEl2sKIhq6wjF09oOmgCMdg9Br0ElyFsJSIDoQCbpCDKEGbEk3iz/J3769uc9AKLTit4YR7SmFB4QMaKFGiwzIBq4Gr/nq8QgwqYZ02HckSznoRowS4Kv2p0WtLR/Q53K95A0qD1GqFBipuE1gLV4HSC112IJQVJaaQC4e1zUlK/vk+h3WFiugNEi9QWmEKt9pBw1dCcYdlBgvdqhJLWHS9pJ+CQjZlCXN8ZVn2mRW9/+4T9jiJ5EKrCT5i3TiWsQeBa5awhhteo0NDZE9M8RpZxrwzr0uWMEFOb7irWMIMfmuFwZJlzrT4PDIft0Eo4aT3wlJI/MlCHjnmCWC6SmH2j7sXI1LYFhXWnGVPzHUNibbOCLViCauFukG1chXLXiSs5o/Df2evnsu+1VBo5YyWUFTc8IIM8v4QThLX65JtNvdkgm20smhJ4tl0Sn8Ozei9RxyILypHF3nTSFF4P57+bun206H+evE7Fm7PW5+ZjzPFojGU704EBcLnLS03hnfk9GffB57fVZXSTysEZ/hyKYrwCE5mr+9gOp2+Gl34wwaNPwiPQnLrAk2F4X7Fy/SZ4pH9F0G5QJfCL+u4a62/y8kRgQitw/ILd+GClEhXjV5oZ7+ElD90wY6AgxzYbEUeO4tKHEkdVG1N2tM7Zgm7vLma3V3fvvU/3324ek1q7Luyv5J5hwq1SoBqxEI7qHkH1gkpYYHDyw18sv0HndCbD0SofAYCaZCBQd2gwjIltaPLjlm058Qjdi21qemEldzhxIkaiaqQyM2P0Dw3/rdYdkIWLLDgNUYLL4AvLCoH60pIBOGomIHSLo0R8FHeil1oLZGrw1Q1LUYeO+lmYYGooHd+Xy9dxYM+3jKuCgTSW7eUWX1YQkhiPFimWik3z7PtB17WbtLXXLVLXrjWoKFcRiO4/KLaeoHmMIP3bh/N0z36wxubbZm6I/XvcElkh289GAeVlqVQK+pUKLGm6MQe6N2qDVjHlb8iFAiyTispFNKR0u4CuFzzzgJ1gg6W2hArytShmlBni989z6M9rff6jv47rfvQhF+6vjdfRNHH+h37Dr8bYR3bbOj0/Fjdnim4e3MJP5+//Cs0Ri8k1v+hfMcbf/mxMu7Peu12qmChj5W2wOlIQkTr/khJE8rhCo1/5ro8QvTcyR8cX8i+EaMx2gARkivwkdeNxIAPtHJcKDSTRWs7du+D5biQR9USijKqOKbzTrDeB58OQTo/DFKAAROl3WRJOCZPIPdZvfOJsjSPibj7+eTu6uPdv2a/3FxlsIsukojBqCgYXAnrTDdAs76TQ8EVQQO1Qo/y6OwrdoS8DErkFstR4iVLXO1JfXN9O7vJQOLKwyyoKSQlhKRV5REE6V+isms0gX0jeYfl6M9s/L9l44bEOVRWaBVw7lfsWHYUGSfsgcsWe4RMoLFGV2maTlboPGQmFMpOvVX29ClC280pVbdJsZ1cLJqHHli3RrKMVc41Njs95bWZhKcQYWu65gYr3Vqc2M5Sk0rJ2UZx6VUQaqm9vdG6AwYwe39NuqOxwfUv0mk6jSnHC59yEdwf0tZcxACQ2vuqroSr2kVa6Pr0+p+/vjtUnWJZ+1gdcv6b+Pag0xhq4kHxk6JAZXFHo0+3N9eXV7eEzI42Ptsugld6vpLeFvlnyQuPfcfjA9njMZz8dvkBnKAx8C0qNKK4gIiJXyT9r/NRAoXHMbDo5qrmzvfryVLq9eAhz8m/3kfnK49B6dPGVqKB81CDLOEmW/EGgVvg1tie/ie7T/BylMKMagoIO1e8KLChoqINGFy2FkvghM0LhJP8bHoWauL52Vk+uvADaGP0yqC1scBo46mV7GgsxAdUzoJWc5UPaZUeply4l8PJDa5m1oqVogJ22b/F96L4iuWnJoEbXF1qiqCvcDe4esOFpIoGtxp+fT2Dl9OX0zhvz5XSpUcaWK4QeNMgN9aXy3Su5mo8vi6xbrRDVXTpeAxhoH//7sNHiMXNQr5zZ/J37HI4eTF5cfZqZ7gbpeAHTmGsg4ibAR+xaB3aCwLv6Ew3V37sHoJDJZ+KtgftBl1rVBjYabwnr4ey7Yn2lLiLVTwDGn3zi32W/j5XmqDMXIWJwEJ+Pv0ZxA6Tr9hNDFJ48xTeUbTOHh+9Pr7JhNhzGfpM1Ojk7Bwq3Ro7yiBf8HISbc2TucqFeuBSlJNhiKd+ut/AUhja5pZ/bHl9Fwx7j+AxoO2C2Tevd+tc8RUXKoM/0sYTyFv1Vem1mlRclXq5nDRaKEcH/YdWGeRFRT0i318Z9A18rp419m0fj9jfq7oWqtTrUQL5fishYUHXVvEHLqQXteOkghqJjJ/nyn9H2q/kyQCC3f6Y3WPi7XQNua/8u6iBg8K1tyZWZD9G8rIccPqIxHk6Lg3yspvEyZOoQyoNUgnx24GSRlNqzWQ6d9Eb1ht/iJq4KpNQCvwTO2xaBGzII0PzwqB/jBH4oPUDRqhYfsvWD8rBmPi2Ca9vtyfjMXxP6l6rzMkc4+zA8vkmIwNfBZO9UFDlzPvRMYdWOSG3A7jXMgzljqaMPMyz+cUw18f0GZaA+CAKh2WoKz738+1yIgef+l7o8DZCtUijkWma7pt1+hR/kcFhBeDDSz+20YyMqc5PKemk1WH0GgylKM+VsBATJe4nYwUcEC4VDTr33lt0IMoEaJ2K2ywOOIzyul8FgVY7J0QeI3lFYM2Ox57tMFjl30OteayBFElCfDnBvNw3CN5SAFykgpMoqpVIWUMNv9HW1VztAAIa9vbx++6W9znMfNri6j/3w/9lPxzwMsGY00Zy4f3vAd9TxLWfw/KXgGC2XQPvQ9v7hFXaOrr89LTgFj8ZudnQ528tmo5ln+8JRhtBueDhbyks/S5ZtuTSPt8d7wbw5C6OOCP43zbKR03s10Cq2wH4LIlzQG/nhiaPCnlJe5phSph5eLZDd7AH3hsS3l59ZJvNvwEnaJob
+sidebar_class_name: "get api-method"
+info_path: docs/api-reference/rest/amr-fleet-control-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"List the closures of the fleet"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/fleets/{fleetId}/area-closures"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Every closure row of the fleet in area id order, the `OPEN` ones too (a row is never deleted, so an `OPEN` row is the history of its area), and the rows of areas the map no longer has, with nobody inside. `items` is `[]` when there are none. Not paginated: bounded by the map's areas.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./list-area-closures.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./list-area-closures.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./list-area-closures.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

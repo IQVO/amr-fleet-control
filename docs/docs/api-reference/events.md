@@ -2,12 +2,12 @@
 id: events
 title: Events
 sidebar_label: Events
-description: "The two topics, the CloudEvents envelope and the seven published types with one example each, from apis/asyncapi.yaml."
+description: "The two topics, the CloudEvents envelope and the eleven published types with one example each, from apis/asyncapi.yaml."
 ---
 
 # Events
 
-Source of truth: `apis/asyncapi.yaml` (AsyncAPI 2.6.0, version 1.0.0). amr-fleet-control publishes seven CloudEvents
+Source of truth: `apis/asyncapi.yaml` (AsyncAPI 2.6.0, version 1.0.0). amr-fleet-control publishes eleven CloudEvents
 types and consumes no Kafka topic.
 
 ## Topics
@@ -277,3 +277,135 @@ Example (EMU/R1 and EMU/R2 face each other in one corridor):
 ```
 
 `x-no-consumer-reason`: pending: exception-management (WCS plan 05) is the intended consumer; its asyncapi declares this type when that change lands, and this reason is deleted then.
+
+## TrafficAreaClosed
+
+The area is clear, no robot is inside and it is CLOSED to traffic. Subject and Kafka key: the area id. Field rules: [Domain events](/docs/ddd/domain-events).
+
+```json
+{
+  "specversion": "1.0",
+  "id": "a1111111-2222-4333-8444-555555555555",
+  "source": "/warehouse/amr-fleet-control",
+  "type": "com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClosed",
+  "subject": "hall-a",
+  "time": "2026-11-20T08:07:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:warehouse:amr-fleet-control:events:TrafficAreaClosed:v1",
+  "data": {
+    "fleet_id": "AMR1",
+    "area_id": "hall-a",
+    "closure_id": "cl-1c2d",
+    "map_version": "v1",
+    "handoff_point_ids": [
+      "H1",
+      "H2"
+    ],
+    "closed_at": "2026-11-20T08:07:00Z"
+  }
+}
+```
+
+`x-no-consumer-reason`: pending: material-flow-control area restrictions declare this type when that change lands.
+
+## TrafficAreaClosureReverted
+
+A CLOSED area has a robot inside again, so it is CLEARING once more. Subject and Kafka key: the area id. Field rules: [Domain events](/docs/ddd/domain-events).
+
+```json
+{
+  "specversion": "1.0",
+  "id": "a2111111-2222-4333-8444-555555555555",
+  "source": "/warehouse/amr-fleet-control",
+  "type": "com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClosureReverted",
+  "subject": "hall-a",
+  "time": "2026-11-20T08:08:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:warehouse:amr-fleet-control:events:TrafficAreaClosureReverted:v1",
+  "data": {
+    "fleet_id": "AMR1",
+    "area_id": "hall-a",
+    "closure_id": "cl-1c2d",
+    "map_version": "v1",
+    "handoff_point_ids": [
+      "H1",
+      "H2"
+    ],
+    "robots_inside": [
+      {
+        "manufacturer": "EMU",
+        "serial_number": "R2"
+      }
+    ],
+    "reverted_at": "2026-11-20T08:08:00Z"
+  }
+}
+```
+
+`x-no-consumer-reason`: pending: material-flow-control area restrictions declare this type when that change lands.
+
+## TrafficAreaReopened
+
+A CLEARING or CLOSED area was reopened by command; traffic is allowed again. Subject and Kafka key: the area id. Field rules: [Domain events](/docs/ddd/domain-events).
+
+```json
+{
+  "specversion": "1.0",
+  "id": "a3111111-2222-4333-8444-555555555555",
+  "source": "/warehouse/amr-fleet-control",
+  "type": "com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaReopened",
+  "subject": "hall-a",
+  "time": "2026-11-20T08:09:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:warehouse:amr-fleet-control:events:TrafficAreaReopened:v1",
+  "data": {
+    "fleet_id": "AMR1",
+    "area_id": "hall-a",
+    "closure_id": "cl-1c2d",
+    "map_version": "v1",
+    "handoff_point_ids": [
+      "H1",
+      "H2"
+    ],
+    "reopened_at": "2026-11-20T08:09:00Z"
+  }
+}
+```
+
+`x-no-consumer-reason`: pending: material-flow-control area restrictions declare this type when that change lands.
+
+## TrafficAreaClearanceStalled
+
+A CLEARING area still has robots inside after the clearance timeout; published once per CLEARING period. Subject and Kafka key: the area id. Field rules: [Domain events](/docs/ddd/domain-events).
+
+```json
+{
+  "specversion": "1.0",
+  "id": "a4111111-2222-4333-8444-555555555555",
+  "source": "/warehouse/amr-fleet-control",
+  "type": "com.warehouse.wes.amr-fleet-control.trafficarea.TrafficAreaClearanceStalled",
+  "subject": "hall-a",
+  "time": "2026-11-20T08:10:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:warehouse:amr-fleet-control:events:TrafficAreaClearanceStalled:v1",
+  "data": {
+    "fleet_id": "AMR1",
+    "area_id": "hall-a",
+    "closure_id": "cl-1c2d",
+    "map_version": "v1",
+    "handoff_point_ids": [
+      "H1",
+      "H2"
+    ],
+    "robots_inside": [
+      {
+        "manufacturer": "EMU",
+        "serial_number": "R2"
+      }
+    ],
+    "stalled_at": "2026-11-20T08:10:00Z"
+  }
+}
+```
+
+`x-no-consumer-reason`: pending: exception-management opens a case on this type when that change lands.

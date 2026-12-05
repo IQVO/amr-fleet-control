@@ -60,6 +60,12 @@ var problemCatalogue = []struct {
 	{usecases.ErrFleetUnavailable, problem{http.StatusUnprocessableEntity, "fleet-unavailable", "No robot of the fleet is online", classRetryable}},
 	{usecases.ErrNotCancellable, problem{http.StatusConflict, "leg-not-cancellable", "The container is already on the robot", classRetryable}},
 	{usecases.ErrLegEnded, problem{http.StatusConflict, "leg-ended", "The leg has already ended", classRetryable}},
+	// Area closures: the state behind each refusal changes (a new map version may add the area, another closure is
+	// reopened, an area reopens), so a replay of the refusal would be stale: all four are RETRYABLE.
+	{usecases.ErrAreaNotFound, problem{http.StatusUnprocessableEntity, "area-not-found", "The area was not found on this fleet's map", classRetryable}},
+	{usecases.ErrAlreadyClosing, problem{http.StatusConflict, "area-already-closing", "The area is already closing under another closure id", classRetryable}},
+	{usecases.ErrClosureNotFound, problem{http.StatusNotFound, "closure-not-found", "Closure not found", classRetryable}},
+	{usecases.ErrAreaClosed, problem{http.StatusUnprocessableEntity, "area-closed", "A handoff point of the leg is in a closing area", classRetryable}},
 }
 
 func problemFor(err error) problem {
