@@ -43,3 +43,6 @@ func Refuse(w http.ResponseWriter, r *http.Request, slug string) {
 	}
 	panic("unknown problem slug " + slug)
 }
+
+// MaxIDLen is the bound of every identifier, which the OpenAPI Id schema repeats.
+const MaxIDLen = maxIDLen
