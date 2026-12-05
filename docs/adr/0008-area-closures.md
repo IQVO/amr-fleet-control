@@ -36,6 +36,8 @@ rule that keeps robots out of a closing area is ADR 0007 decision 5.
 
 - The REST routes, the four facts on the wire and the use cases that drive the aggregate are the next changes of
   this context. Until then nothing closes an area and nothing raises the closure's events.
+- `AREA_CLEARANCE_TIMEOUT_SECONDS` of decision 6 is read by no code yet; the setting and its default arrive with
+  the change that drives the stall.
 - A closure whose area id or map version no longer exists at boot is handled by the use cases of the next change;
   the loader keeps such a row as read.
 - The example floor (`config/map.example.yaml`) carries no area yet (see ADR 0007's known limits), so no

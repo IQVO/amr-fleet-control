@@ -81,6 +81,10 @@ a named test: `reroute` ignoring `avoidFor`; `serve` ranking, planning or giving
 first robot that cannot plan; `serve` working on a clone of the candidates (not the caller's slice); `chargeAll` and `parkAll` choosing a target or planning a route without the avoid set; `hold`
 reserving by asking again instead of `Occupy`.
 
+The closure loading and saving of the unit of work (`unit_closures.go`, the call in `fleet.go`) is proven the same way: a swallowed
+`List` or `Save` error, the flush skipped when the unit raised no event, a flush that stops after the first closure or runs
+in map order, and a `List` or `Save` called with another context than the unit's each fail a named test.
+
 ## Boundary tests with exact floats
 
 `fleetmap` and `dispatch` treat distances within `1e-9` as equal. Their boundary mutants (`<` vs `<=` at exactly
