@@ -67,16 +67,13 @@ func (u *unit) closureIDs() []string {
 	return ids
 }
 
-// insideOf are the robots inside the area, registered ones only and online or not (a robot of unknown
-// whereabouts is never assumed gone), sorted by key, never nil.
+// insideOf are the robots inside the area (robotsInside over the unit's registry).
 func (u *unit) insideOf(a fleetmap.Area) []robot.ID {
-	out := []robot.ID{}
+	rs := make([]*robot.Robot, 0, len(u.keys))
 	for _, k := range u.keys {
-		if u.inside(k, a) {
-			out = append(out, u.robots[k].ID())
-		}
+		rs = append(rs, u.robots[k])
 	}
-	return out
+	return robotsInside(u.fm, a, rs)
 }
 
 // insiders are the keys of the robots inside the area that hold nothing of it: they stand there and may stay.

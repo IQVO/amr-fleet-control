@@ -22,6 +22,8 @@ type RobotView struct {
 	LastSeenAt          time.Time
 	Factsheet           robot.Factsheet
 	HasFactsheet        bool
+	// WaitingForArea is set while the robot waits for an area a CLEARING or CLOSED closure closes.
+	WaitingForArea *WaitingView
 }
 
 // FleetView is the read model of the fleet.
@@ -100,14 +102,16 @@ func (s *Service) Fleet(ctx context.Context, fleetID string) (FleetView, error) 
 	if err != nil {
 		return FleetView{}, err
 	}
-	areas, err := s.areaViews(ctx, fleetID, rs)
+	ar, err := s.loadAreaReads(ctx, fleetID)
 	if err != nil {
 		return FleetView{}, err
 	}
 	f := FleetView{FleetID: s.m.FleetID(), MapID: s.m.MapID(), MapVersion: s.m.Version(), HandoffPoints: s.m.HandoffPoints(),
-		Robots: []RobotView{}, Areas: areas, Capacity: capacity.Compute(rs, s.cfg.ChargeLow, ms, s.d.Clock.Now().UTC())}
+		Robots: []RobotView{}, Areas: s.areaViews(ar, rs), Capacity: capacity.Compute(rs, s.cfg.ChargeLow, ms, s.d.Clock.Now().UTC())}
 	for _, r := range rs {
-		f.Robots = append(f.Robots, s.robotView(r))
+		rv := s.robotView(r)
+		rv.WaitingForArea = ar.waiting(r.ID().Key())
+		f.Robots = append(f.Robots, rv)
 	}
 	return f, nil
 }
@@ -121,7 +125,13 @@ func (s *Service) Robot(ctx context.Context, fleetID string, id robot.ID) (Robot
 	if err != nil {
 		return RobotView{}, err
 	}
-	return s.robotView(r), nil
+	ar, err := s.loadAreaReads(ctx, fleetID)
+	if err != nil {
+		return RobotView{}, err
+	}
+	rv := s.robotView(r)
+	rv.WaitingForArea = ar.waiting(r.ID().Key())
+	return rv, nil
 }
 
 func (s *Service) robotView(r *robot.Robot) RobotView {

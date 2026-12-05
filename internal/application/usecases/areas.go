@@ -3,19 +3,18 @@ package usecases
 import (
 	"context"
 
+	"github.com/IQVO/amr-fleet-control/internal/domain/closure"
 	"github.com/IQVO/amr-fleet-control/internal/domain/fleetmap"
 	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
 )
 
 // areaViews lists the map's traffic areas by id with the robots holding an element of each
-// (fleetmap.Inside on the fleet row's reservations), never nil. The fleet row is read through
-// ports.Reservations: a writer's Fleets, a reader's (cmd/mcp, cmd/a2a) lock-free Get.
-func (s *Service) areaViews(ctx context.Context, fleetID string, rs []*robot.Robot) ([]AreaView, error) {
+// (fleetmap.Inside on the fleet row's reservations), never nil, and the closure of an area that is CLEARING
+// or CLOSED. The fleet row is read through ports.Reservations: a writer's Fleets, a reader's (cmd/mcp,
+// cmd/a2a) lock-free Get.
+func (s *Service) areaViews(ar areaReads, rs []*robot.Robot) []AreaView {
 	out := []AreaView{}
-	fm, err := s.reservations(ctx, fleetID)
-	if err != nil {
-		return nil, err
-	}
+	fm := ar.fm
 	ids := map[string]robot.ID{}
 	for _, r := range rs {
 		ids[r.ID().Key()] = r.ID()
@@ -28,9 +27,13 @@ func (s *Service) areaViews(ctx context.Context, fleetID string, rs []*robot.Rob
 				v.RobotsInside = append(v.RobotsInside, id)
 			}
 		}
+		if st, ok := ar.rows[a.ID]; ok && st.Status != closure.StatusOpen {
+			cv := closureView(closure.Rehydrate(st), robotsInside(fm, a, rs))
+			v.Closure = &cv
+		}
 		out = append(out, v)
 	}
-	return out, nil
+	return out
 }
 
 // reservations rehydrates the fleet row's reservations into a FleetMap of this map version, as the

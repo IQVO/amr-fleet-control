@@ -23,6 +23,19 @@ type AreaView struct {
 	MaxSpeed     *float64
 	MaxRobots    *int
 	RobotsInside []robot.ID
+	// Closure is the area's closure while it is CLEARING or CLOSED; nil for an OPEN area or one without a row. Its
+	// RobotsInside counts the robots holding an element of the area and those standing in it; the area's own
+	// RobotsInside counts holders only.
+	Closure *ClosureView
+}
+
+// WaitingView is a robot waiting at the border of an area a closure closes (ADR 0008): the node it needs next
+// and since when, and the closure and its status.
+type WaitingView struct {
+	AreaID, NodeID string
+	Since          time.Time
+	ClosureID      string
+	ClosureStatus  string
 }
 
 func legView(fleetID string, m *mission.Mission) LegView {
@@ -33,10 +46,12 @@ func legView(fleetID string, m *mission.Mission) LegView {
 }
 
 // ClosureView is the read model of one area's closure (ADR 0008). Status is OPEN, CLEARING or CLOSED; a zero
-// time is none; RobotsInside is never nil.
+// time is none; RobotsInside is never nil. Stalled holds while the area is CLEARING longer than the clearance
+// timeout: a robot is still inside.
 type ClosureView struct {
 	ClosureID, AreaID, Status, Reason string
 	RequestedAt, ClearedAt            time.Time
+	Stalled                           bool
 	RobotsInside                      []robot.ID
 }
 
@@ -47,5 +62,5 @@ func closureView(c *closure.AreaClosure, inside []robot.ID) ClosureView {
 		in = append(in, inside...)
 	}
 	return ClosureView{ClosureID: c.ClosureID(), AreaID: c.AreaID(), Status: string(c.Status()), Reason: c.Reason(),
-		RequestedAt: c.RequestedAt(), ClearedAt: c.ClearedAt(), RobotsInside: in}
+		RequestedAt: c.RequestedAt(), ClearedAt: c.ClearedAt(), Stalled: c.Stalled(), RobotsInside: in}
 }

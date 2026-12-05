@@ -53,3 +53,15 @@ func TestTheClosureReaderMethodSetOfThePortHasNoSave(t *testing.T) {
 		t.Fatal("ports.Closures keeps Save")
 	}
 }
+
+// A reader given by the caller is the one the reads use: NewService fills it only when none is named.
+func TestAClosureReaderGivenToTheServiceIsTheOneTheFleetReadUses(t *testing.T) {
+	reader := &listOnly{}
+	h := newHarnessWith(t, dockFloor(t), nil, func(d *usecases.Deps) { d.ClosureReader = reader })
+	if _, err := h.svc.Fleet(ctx, "AMR1"); err != nil {
+		t.Fatal(err)
+	}
+	if reader.calls != 1 {
+		t.Fatalf("the given reader was listed %d times, want 1", reader.calls)
+	}
+}

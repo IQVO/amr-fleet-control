@@ -13,11 +13,11 @@ import (
 // of the area, or reports standing on a node of it. No permit is stored: the answer is recomputed
 // from the reservations and the robot's report on every call.
 func (u *unit) inside(key string, a fleetmap.Area) bool {
-	if u.fm.HoldsAny(key, a) {
-		return true
+	node := ""
+	if r := u.robots[key]; r != nil {
+		node = r.Node()
 	}
-	r := u.robots[key]
-	return r != nil && a.ContainsNode(r.Node())
+	return standsIn(u.fm, key, node, a)
 }
 
 // avoidFor is the avoid set of the robot's routes: every node of every area the admission rule
