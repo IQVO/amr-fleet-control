@@ -142,8 +142,8 @@ after a revert. The chart does not set `AREA_CLEARANCE_TIMEOUT_SECONDS`; unset m
 `waiting_for_area` on `GET .../robots/{manufacturer}/{serialNumber}` and on `robots[]` of the fleet read gives the area, the
 node it needs, since when and the closure (the wait's blocker is `area:<areaId>`). Its leg stays `ASSIGNED` or
 `PICKED_UP`, tries a detour after `REROUTE_AFTER_SECONDS`, goes on when the area reopens and is never failed for it. The
-wait is visible, not alarmed: no fact is raised for it. A wait left behind by a reopening shows nothing until the next
-tick clears it.
+wait is visible, not alarmed: no fact is raised for it. A wait left behind by a reopening is not shown; the next
+tick removes it.
 
 **Reopen.** `POST /fleets/{fleetId}/area-closures/{closureId}/reopening` (no body; one sent anyway is ignored) answers
 `200` with the closure `OPEN`, also for a closure that already was. The legs that waited for the area and the parked
