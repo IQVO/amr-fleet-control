@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/IQVO/amr-fleet-control/internal/domain/closure"
 )
@@ -30,9 +31,12 @@ func (r *Closures) List(_ context.Context, fleetID string) ([]closure.State, err
 }
 
 // Save stores the state under its fleet and area. Like the Postgres adapter, stalled is derived on the way
-// in: it holds only while the closure is CLEARING and has a stall time.
+// in: it holds only while the closure is CLEARING and has a stall time. Times are cut to the microsecond the
+// way TIMESTAMPTZ does, so a row reads back the same from both adapters.
 func (r *Closures) Save(_ context.Context, s closure.State) error {
 	s = cloneClosure(s)
+	s.RequestedAt, s.ClearedAt = s.RequestedAt.Truncate(time.Microsecond), s.ClearedAt.Truncate(time.Microsecond)
+	s.ReopenedAt, s.StalledAt = s.ReopenedAt.Truncate(time.Microsecond), s.StalledAt.Truncate(time.Microsecond)
 	s.Stalled = !s.StalledAt.IsZero() && s.Status == closure.StatusClearing
 	r.s.with(func(t *tables) { t.closures[closureKey{s.FleetID, s.AreaID}] = s })
 	return nil

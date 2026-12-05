@@ -119,3 +119,24 @@ func TestClosuresRollBackWithTheUnitOfWork(t *testing.T) {
 		t.Fatalf("a committed save is missing: %+v", got)
 	}
 }
+
+// TIMESTAMPTZ keeps microseconds: the double cuts the times the same way, so a row reads back alike from both.
+func TestClosuresSaveKeepsTimesToTheMicrosecond(t *testing.T) {
+	ctx := context.Background()
+	c := memory.NewClosures(memory.NewStore())
+	at := time.Date(2026, 12, 5, 8, 0, 0, 123456789, time.UTC)
+	s := closureState("AMR1", "HALL", "cl-1", closure.StatusClearing)
+	s.RequestedAt, s.ClearedAt, s.ReopenedAt, s.StalledAt = at, at.Add(time.Second), at.Add(2*time.Second), at.Add(3*time.Second)
+	if err := c.Save(ctx, s); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := c.List(ctx, "AMR1")
+	want := []time.Time{at.Truncate(time.Microsecond), at.Add(time.Second).Truncate(time.Microsecond),
+		at.Add(2 * time.Second).Truncate(time.Microsecond), at.Add(3 * time.Second).Truncate(time.Microsecond)}
+	have := []time.Time{got[0].RequestedAt, got[0].ClearedAt, got[0].ReopenedAt, got[0].StalledAt}
+	for i := range want {
+		if !have[i].Equal(want[i]) {
+			t.Fatalf("time %d = %v, want %v", i, have[i], want[i])
+		}
+	}
+}
