@@ -178,7 +178,7 @@ func TestAClosingAreaThatIsAlsoFullRefusesAsClosed(t *testing.T) {
 	}
 }
 
-// The closing areas are runtime state the closure rows own: neither State() (whose JSON key set is
+// The closing areas are runtime state, not persisted: neither State() (whose JSON key set is
 // the one the stored-snapshot test pins) nor Rehydrate carry them.
 func TestTheClosingAreasAreNeitherInTheStateNorRehydrated(t *testing.T) {
 	m := mustMap(t, grid())

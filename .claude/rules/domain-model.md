@@ -29,7 +29,8 @@
 - **Admission rule** — one rule decides whether a robot may reserve a map element (`FleetMap.Refused`, enforced by
   `FleetMap.Reserve` with `ErrAreaClosed` / `ErrAreaFull`): an element of a closing area is allowed only to a robot
   inside it; else an element of an area with a robot limit is allowed only to a robot inside it, or while fewer than
-  the limit are; else it is allowed. The advisory window, route planning and target selection consult the same answer.
+  the limit are; else it is allowed. A robot found standing in an area holds its node anyway (`FleetMap.Occupy`), so
+  an area can hold more robots than its limit until one leaves. The advisory window, route planning and target selection consult the same answer.
 - **Closing area** — an area no robot may enter (`FleetMap.SetClosing`, `SetOpen`, `Closing`): only a robot inside it may
   still reserve an element of it, until it is out. Runtime state, never persisted with the reservations: the closure
   rows (a later change) will tell it to the fleet map at the start of every unit of work; today only tests do. Not a

@@ -20,8 +20,8 @@ var (
 
 // SetClosing marks the area closing with the robots allowed inside it besides the ones holding an
 // element of it: the robots reported standing in it that hold nothing there. An unknown area id
-// changes nothing. Not persisted: State() carries no closure, the closure rows own them and every
-// unit of work applies them again after it loaded.
+// changes nothing. Not persisted: State() carries no closure; a later change will apply the closures
+// again at the start of every unit of work.
 func (f *FleetMap) SetClosing(areaID string, insiders []string) {
 	if _, ok := f.m.Area(areaID); !ok {
 		return

@@ -75,7 +75,7 @@ test.
 
 gremlins is not run on `internal/application/usecases`. The area wiring there is proven by hand mutants, each of which fails
 a named test: `reroute` ignoring `avoidFor`; `serve` ranking, planning or giving up without the robot's avoid set or on the
-first robot that cannot plan; `chargeAll` and `parkAll` choosing a target or planning a route without the avoid set; `hold`
+first robot that cannot plan; `serve` working on a clone of the candidates (not the caller's slice); `chargeAll` and `parkAll` choosing a target or planning a route without the avoid set; `hold`
 reserving by asking again instead of `Occupy`.
 
 ## Boundary tests with exact floats
