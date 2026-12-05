@@ -148,7 +148,7 @@ func (u *unit) stopCharging() {
 func (u *unit) assignAll() error {
 	cands := u.candidates()
 	for _, ms := range u.missions {
-		if ms.Status() != mission.Queued || len(cands) == 0 {
+		if ms.Status() != mission.Queued || len(cands) == 0 || u.heldByClosure(ms) {
 			continue
 		}
 		c, route, ok := u.serve(ms, cands)
@@ -185,7 +185,8 @@ func (u *unit) parkAll() error {
 		if r.MissionID() != "" || !r.Assignable(u.s.cfg.ChargeLow) {
 			continue
 		}
-		if n, _ := u.s.m.Node(r.Node()); n.Kind == fleetmap.Parking || n.Kind == fleetmap.Charger {
+		_, closing := u.closingAreaOf(r.Node()) // a parking or charger of a closing area is left, not kept
+		if n, _ := u.s.m.Node(r.Node()); (n.Kind == fleetmap.Parking || n.Kind == fleetmap.Charger) && !closing {
 			continue
 		}
 		p, ok := dispatch.NearestFree(u.s.m, r.Node(), fleetmap.Parking, u.avoidFor(k), u.freeFor(k))

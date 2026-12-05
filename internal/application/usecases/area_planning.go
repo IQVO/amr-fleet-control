@@ -1,6 +1,7 @@
 package usecases
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/IQVO/amr-fleet-control/internal/domain/dispatch"
@@ -77,4 +78,31 @@ func (u *unit) serve(ms *mission.Mission, cands []dispatch.Candidate) (dispatch.
 		pool = slices.DeleteFunc(pool, func(x dispatch.Candidate) bool { return x.Robot == c.Robot })
 	}
 	return dispatch.Candidate{}, nil, false
+}
+
+// closingAreaOf is the id of the node's area when that area is closing.
+func (u *unit) closingAreaOf(node string) (string, bool) {
+	a, in := u.s.m.AreaOfNode(node)
+	if !in || !slices.Contains(u.fm.Closing(), a.ID) {
+		return "", false
+	}
+	return a.ID, true
+}
+
+// heldByClosure reports whether a queued leg touches a closing area at its pickup or its drop: it waits QUEUED
+// until the area is open again.
+func (u *unit) heldByClosure(ms *mission.Mission) bool {
+	_, pickup := u.closingAreaOf(ms.PickupNode())
+	_, drop := u.closingAreaOf(ms.DropNode())
+	return pickup || drop
+}
+
+// refuseClosingHandoffs refuses a new leg whose pickup or drop (in this order) is in a closing area.
+func (u *unit) refuseClosingHandoffs(from, pickup, to, drop string) error {
+	for _, h := range []struct{ handoff, node string }{{from, pickup}, {to, drop}} {
+		if area, closing := u.closingAreaOf(h.node); closing {
+			return fmt.Errorf("%w: %s is in closing area %s", ErrAreaClosed, h.handoff, area)
+		}
+	}
+	return nil
 }

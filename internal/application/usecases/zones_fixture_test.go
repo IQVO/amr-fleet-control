@@ -20,6 +20,7 @@ import (
 //	      |                        |   |      |             A2b to A2p and A2q, X to P3)
 //	  handoff OUT   handoffs H1A, H1B  P3   handoff H2
 //
+// CH1 is a charger outside both areas and A1ch one inside A1. S3 (handoff OUT2) hangs off X, so a leg between OUT2 and H2 never crosses A1.
 // A1 has two handoff points, A2 one; the map version is v7 so a constant "v1" cannot pass for it.
 func zoneSpec() fleetmap.Spec {
 	n := func(id string, x, y float64, k fleetmap.NodeKind, h string) fleetmap.Node {
@@ -27,16 +28,16 @@ func zoneSpec() fleetmap.Spec {
 	}
 	e := func(a, b string) fleetmap.Edge { return fleetmap.Edge{ID: a + "-" + b, A: a, B: b} }
 	return fleetmap.Spec{FleetID: "AMR1", MapID: "S1", Version: "v7",
-		Nodes: []fleetmap.Node{n("P1", 0, 0, fleetmap.Parking, ""), n("S0", 2, 0, fleetmap.Station, "OUT"),
+		Nodes: []fleetmap.Node{n("P1", 0, 0, fleetmap.Parking, ""), n("CH1", 0, 2, fleetmap.Charger, ""), n("A1ch", 4, 2, fleetmap.Charger, ""), n("S0", 2, 0, fleetmap.Station, "OUT"),
 			n("A1a", 4, 0, fleetmap.Station, "H1A"), n("A1b", 6, 0, fleetmap.Waypoint, ""), n("A1c", 8, 0, fleetmap.Station, "H1B"),
 			n("A1p", 6, -2, fleetmap.Parking, ""), n("A1q", 6, 2, fleetmap.Parking, ""), n("X", 10, 0, fleetmap.Waypoint, ""),
-			n("P3", 10, 2, fleetmap.Parking, ""), n("A2a", 12, 0, fleetmap.Station, "H2"), n("A2b", 14, 0, fleetmap.Waypoint, ""),
+			n("P3", 10, 2, fleetmap.Parking, ""), n("S3", 10, -2, fleetmap.Station, "OUT2"), n("A2a", 12, 0, fleetmap.Station, "H2"), n("A2b", 14, 0, fleetmap.Waypoint, ""),
 			n("A2p", 14, 2, fleetmap.Parking, ""), n("A2q", 14, -2, fleetmap.Parking, ""), n("P2", 16, 0, fleetmap.Parking, "")},
-		Edges: []fleetmap.Edge{e("P1", "S0"), e("S0", "A1a"), e("A1a", "A1b"), e("A1b", "A1c"), e("A1b", "A1p"), e("A1b", "A1q"),
-			e("A1c", "X"), e("X", "P3"), e("X", "A2a"), e("A2a", "A2b"), e("A2b", "A2p"), e("A2b", "A2q"), e("A2b", "P2")},
+		Edges: []fleetmap.Edge{e("P1", "S0"), e("P1", "CH1"), e("A1a", "A1ch"), e("S0", "A1a"), e("A1a", "A1b"), e("A1b", "A1c"), e("A1b", "A1p"), e("A1b", "A1q"),
+			e("A1c", "X"), e("X", "P3"), e("X", "S3"), e("X", "A2a"), e("A2a", "A2b"), e("A2b", "A2p"), e("A2b", "A2q"), e("A2b", "P2")},
 		Areas: []fleetmap.AreaSpec{
-			{ID: "A1", Kind: fleetmap.AreaRobotOnly, Nodes: []string{"A1a", "A1b", "A1c", "A1p", "A1q"},
-				Edges: []string{"A1a-A1b", "A1b-A1c", "A1b-A1p", "A1b-A1q"}},
+			{ID: "A1", Kind: fleetmap.AreaRobotOnly, Nodes: []string{"A1a", "A1b", "A1c", "A1p", "A1q", "A1ch"},
+				Edges: []string{"A1a-A1b", "A1b-A1c", "A1b-A1p", "A1b-A1q", "A1a-A1ch"}},
 			{ID: "A2", Kind: fleetmap.AreaRobotOnly, Nodes: []string{"A2a", "A2b", "A2p", "A2q"},
 				Edges: []string{"A2a-A2b", "A2b-A2p", "A2b-A2q"}}},
 	}
