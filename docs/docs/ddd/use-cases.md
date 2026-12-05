@@ -110,5 +110,7 @@ charger of a closing area, at the nearest free parking node outside any closing 
 | --- | --- | --- |
 | `Leg(fleetId, legId)` | one leg | `ErrFleetNotFound`, `ErrLegNotFound` (also for an internal mission id) |
 | `OpenLegs(fleetId)` | the open legs in acceptance order (never an internal mission) | `ErrFleetNotFound` |
-| `Fleet(fleetId)` | map id and version, sorted handoff points, every robot, the map's traffic areas by id with their kind, limits (none = null) and the robots holding an element of each (`FleetMap.Inside` on the fleet row's reservations), live capacity counts | `ErrFleetNotFound` |
-| `Robot(fleetId, id)` | one robot with its factsheet | `ErrFleetNotFound`, `ErrRobotNotFound` |
+| `Fleet(fleetId)` | map id and version, sorted handoff points, every robot, the map's traffic areas by id with their kind, limits (none = null) and the robots holding an element of each (`FleetMap.Inside` on the fleet row's reservations), the closure of each area that is `CLEARING` or `CLOSED`, a robot's `WaitingForArea`, live capacity counts | `ErrFleetNotFound` |
+| `Robot(fleetId, id)` | one robot with its factsheet; `WaitingForArea` while its persisted wait names an area (`area:<id>`) whose closure is `CLEARING` or `CLOSED` | `ErrFleetNotFound`, `ErrRobotNotFound` |
+| `Closure(fleetId, closureId)` | the closure of that id, whatever its status, with the robots inside its area (holding an element of it or standing in it, online or not; none for an `OPEN` closure or an area the map no longer has) | `ErrFleetNotFound`, `ErrClosureNotFound` |
+| `Closures(fleetId)` | every closure row of the fleet by area id, `OPEN` rows and rows of dropped areas included; an empty list, never nil | `ErrFleetNotFound` |

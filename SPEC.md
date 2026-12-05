@@ -36,8 +36,8 @@ plan, decision D1). No node, edge, order, base or horizon reaches the WES.
 | Binary | Port | What |
 | --- | --- | --- |
 | `cmd/api` | `:8080` | REST (relationship 4), the ONE MQTT fleet link (one worker for every robot message and the 1 s tick, one ordered sender), the transactional-outbox relay, the hourly idempotency purge, `/healthz` and `/readyz` (Postgres, Kafka, MQTT) |
-| `cmd/mcp` | `:8090` | read-only MCP (Streamable HTTP, stateless): tools `get_fleet`, `list_open_legs`, `get_leg`, `get_robot`, resource `warehouse://amr-fleet-control/fleets/{fleetId}`, prompt `review_leg` |
-| `cmd/a2a` | `:8093` | read-only A2A agent (JSON-RPC): the same four skills, the card at `/.well-known/agent-card.json` |
+| `cmd/mcp` | `:8090` | read-only MCP (Streamable HTTP, stateless): tools `get_fleet`, `list_open_legs`, `get_leg`, `get_robot`, `get_area_closure`, `list_area_closures`, resource `warehouse://amr-fleet-control/fleets/{fleetId}`, prompt `review_leg` |
+| `cmd/a2a` | `:8093` | read-only A2A agent (JSON-RPC): the same six skills, the card at `/.well-known/agent-card.json` |
 
 All three run on real infrastructure only (no in-memory runtime, `runtime_no_memory_fitness_test.go`). `cmd/api`
 needs `DATABASE_URL`, `KAFKA_BROKERS`, `MQTT_URL` and `AMR_MAP_FILE`; `cmd/mcp` and `cmd/a2a` need `DATABASE_URL`
@@ -56,7 +56,8 @@ from the after-commit hook, leave in commit order; a rolled-back write sends not
 
 - REST: `POST /fleets/{fleetId}/legs` (`202` or an immediate refusal), `GET .../legs/{legId}`,
   `POST .../legs/{legId}/cancellation` (`200` cancelled, `202` robot asked, `409`), `GET /fleets/{fleetId}`,
-  `GET /fleets/{fleetId}/robots/{manufacturer}/{serialNumber}`. Every POST takes `Idempotency-Key`; every refusal has
+  `GET /fleets/{fleetId}/robots/{manufacturer}/{serialNumber}`, `POST /fleets/{fleetId}/area-closures` (`202`),
+  `GET .../area-closures` and `GET .../area-closures/{closureId}`, `POST .../area-closures/{closureId}/reopening` (`200`). Every POST takes `Idempotency-Key`; every refusal has
   a replay class in `internal/adapters/inbound/http/errors.go` (FINAL stored and replayed for 24 h, RETRYABLE releases
   the key; map-decided refusals are RETRYABLE, ruling P3-R13). No auth.
 - Events (CloudEvents 1.0 via the outbox, both `warehouse.amr-fleet-control.events` and `.analytics`):

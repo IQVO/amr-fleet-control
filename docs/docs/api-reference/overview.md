@@ -28,8 +28,12 @@ operations) and `apis/asyncapi.yaml` (AsyncAPI 2.6.0, version 1.0.0, 2 Kafka cha
 | legs | `POST /fleets/{fleetId}/legs` | [`requestLeg`](/docs/api-reference/rest/request-leg) | `202`, the leg (`QUEUED`, or already `ASSIGNED` when a robot was free) and `Location` |
 | legs | `GET /fleets/{fleetId}/legs/{legId}` | [`getLeg`](/docs/api-reference/rest/get-leg) | `200`, the leg |
 | legs | `POST /fleets/{fleetId}/legs/{legId}/cancellation` | [`cancelLeg`](/docs/api-reference/rest/cancel-leg) | `200` cancelled at once (`CANCELLED`), `202` the robot was asked (`CANCEL_REQUESTED`) |
-| fleet | `GET /fleets/{fleetId}` | [`getFleet`](/docs/api-reference/rest/get-fleet) | `200`, map id and version, handoff points, robots, capacity |
+| fleet | `GET /fleets/{fleetId}` | [`getFleet`](/docs/api-reference/rest/get-fleet) | `200`, map id and version, handoff points, robots (a robot waiting at a closed area carries `waiting_for_area`), areas (a closing area carries its `closure`), capacity |
 | fleet | `GET /fleets/{fleetId}/robots/{manufacturer}/{serialNumber}` | [`getRobot`](/docs/api-reference/rest/get-robot) | `200`, one robot with its factsheet |
+| closures | `POST /fleets/{fleetId}/area-closures` | [`requestAreaClosure`](/docs/api-reference/rest/request-area-closure) | `202`, the closure (`CLEARING`) and `Location` |
+| closures | `GET /fleets/{fleetId}/area-closures` | [`listAreaClosures`](/docs/api-reference/rest/list-area-closures) | `200`, `{items}`: every closure row of the fleet by area id, `[]` when none |
+| closures | `GET /fleets/{fleetId}/area-closures/{closureId}` | [`getAreaClosure`](/docs/api-reference/rest/get-area-closure) | `200`, the closure |
+| closures | `POST /fleets/{fleetId}/area-closures/{closureId}/reopening` | [`reopenAreaClosure`](/docs/api-reference/rest/reopen-area-closure) | `200`, the closure `OPEN` (also for one that already was) |
 | health | `GET /healthz` | [`getLiveness`](/docs/api-reference/rest/get-liveness) | `200` |
 | health | `GET /readyz` | [`getReadiness`](/docs/api-reference/rest/get-readiness) | `200` ready; `503` draining or Postgres, Kafka or the MQTT link down |
 
@@ -56,8 +60,10 @@ RFC 9457 `application/problem+json` with a stable `code`, type `https://errors.a
 | 400 | `bad-request`, `invalid-parameter`, `idempotency-key-required` | FINAL |
 | 404 | `leg-not-found` | FINAL |
 | 409 | `idempotency-key-reused` | FINAL |
-| 404 | `fleet-not-found`, `robot-not-found` | RETRYABLE (configuration, robot facts) |
+| 404 | `fleet-not-found`, `robot-not-found`, `closure-not-found` | RETRYABLE (configuration, robot facts, closures) |
 | 422 | `unknown-handoff-point`, `handoff-unreachable` | RETRYABLE (configuration: the map file) |
+| 422 | `area-not-found`, `area-closed` | RETRYABLE (the map file; an area that reopens) |
+| 409 | `area-already-closing` | RETRYABLE (another closure holds the area; a state that changes) |
 | 422 | `container-busy`, `fleet-unavailable` | RETRYABLE (state) |
 | 409 | `leg-not-cancellable`, `leg-ended` | RETRYABLE |
 | 500, 503 | `internal-error`, `dependency-unavailable` | RETRYABLE |

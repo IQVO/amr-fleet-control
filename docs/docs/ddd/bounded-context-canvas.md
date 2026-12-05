@@ -29,9 +29,9 @@ Execution context (it carries out legs another context decides) and gateway to a
 
 | From | Message | Channel |
 | --- | --- | --- |
-| material-flow-control | request a leg, cancel a leg, read a leg / the fleet / a robot | REST (relationship 4) |
+| material-flow-control | request a leg, cancel a leg, close an area, reopen a closure, read a leg / the fleet / a robot / a closure / the closures | REST (relationship 4) |
 | the robots | `connection`, `factsheet`, `state` | MQTT, VDA 5050 v3.0.0 (relationship 6) |
-| warehouse-ops-agent, warehouse-console | reads | MCP, A2A (read-only) |
+| warehouse-ops-agent, warehouse-console | reads (the fleet, legs, robots, area closures) | MCP, A2A (read-only) |
 | facility-layout | (deferred: a map file instead) | (relationship 3) |
 
 ## Outbound communication
@@ -47,7 +47,7 @@ Execution context (it carries out legs another context decides) and gateway to a
 
 Robot, Mission, Order, Node, Edge, Base, Horizon, Action, Factsheet, ChargingStation, Leg, Handoff point, Map
 version, Reservation, Wait, Wait-for graph, Deadlock, PackML state, Capacity, Traffic area, area speed limit,
-area robot limit, Inside, closing area, admission rule: see
+area robot limit, Inside, closing area, admission rule, waiting for an area: see
 [ubiquitous language](/docs/ddd/ubiquitous-language).
 
 ## Business decisions (as built)

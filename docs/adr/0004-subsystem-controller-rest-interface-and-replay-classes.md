@@ -44,3 +44,17 @@ sub-resource (200 or 202, 409 when the state forbids it) and every POST idempote
 
 material-flow-control (plan 04) treats asrs-control and amr-fleet-control alike; a new refusal must declare its
 class or `TestEveryProblemTypeDeclaresAReplayClass` fails.
+
+## Amendment (2026-12-05): the area closure routes
+
+1. Routes added: `POST /fleets/{fleetId}/area-closures` (`requestAreaClosure`, 202 + Location, or 400, 404, 409, 422),
+   `GET /fleets/{fleetId}/area-closures` (`listAreaClosures`, a view: `{items}` of every row, not paginated),
+   `GET /fleets/{fleetId}/area-closures/{closureId}` (`getAreaClosure`) and
+   `POST /fleets/{fleetId}/area-closures/{closureId}/reopening` (`reopenAreaClosure`, 200). The operation ids are part of
+   the contract: clients and the interactions overlay name them.
+2. Replay classes added, all RETRYABLE: `area-not-found` (422: a new map version may add the area), `area-already-closing`
+   (409: another closure holds the area, a state that changes, so a FINAL answer would be replayed for 24 hours after the
+   area was reopened), `closure-not-found` (404) and `area-closed` (422, on `POST /fleets/{fleetId}/legs`). `invalid-parameter`
+   stays FINAL: an empty or over-long field, a blank reason and another area's closure id can never succeed.
+3. Read additions: `areas[].closure` (while an area is `CLEARING` or `CLOSED`) and `robots[].waiting_for_area` are
+   optional properties; no required list and no status code of an existing operation changed.

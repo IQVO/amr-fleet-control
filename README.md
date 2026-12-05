@@ -70,6 +70,9 @@ on every JSON log line written under a span, and the counter `amr_fleet_control.
 | `POST /fleets/{fleetId}/legs/{legId}/cancellation` | cancel (200 cancelled, 202 robot asked) |
 | `GET /fleets/{fleetId}` | the fleet: map version, handoff points, robots, capacity, areas |
 | `GET /fleets/{fleetId}/robots/{manufacturer}/{serialNumber}` | one robot |
+| `POST /fleets/{fleetId}/area-closures` | close an area to traffic (202, `CLEARING`) |
+| `GET /fleets/{fleetId}/area-closures`, `GET .../area-closures/{closureId}` | the closures of the fleet, one closure |
+| `POST /fleets/{fleetId}/area-closures/{closureId}/reopening` | reopen (200) |
 
 Every POST takes `Idempotency-Key`; 2xx and FINAL refusals replay for 24 hours with `Idempotency-Replayed: true`,
 RETRYABLE refusals release the key. Errors are `application/problem+json` with a `code`. No authentication (fleet

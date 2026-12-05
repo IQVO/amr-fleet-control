@@ -1,8 +1,8 @@
 # 8. Area closures
 
 Status: Accepted (2026-12-05). The closure aggregate and its storage, the four facts on the wire (ADR 0003,
-amendment of 2026-12-03) and the use cases that drive the aggregate are in place; the REST routes and the closure
-read are the next change of this context. The admission rule that keeps robots out of a closing area is ADR 0007
+amendment of 2026-12-03), the use cases that drive the aggregate, the REST routes that call them (ADR 0004) and the
+closure read on REST, MCP and A2A are in place. The admission rule that keeps robots out of a closing area is ADR 0007
 decision 5.
 
 ## Decisions
@@ -57,8 +57,18 @@ decision 5.
   (`area:<id>`), tries a detour, and goes on when the area reopens. A picked-up container waits on its robot until then.
 - A closure row whose area is not in the map is ignored by the fleet map and the tick, kept as it is, and reported once
   per area id and process at warning level. Whether the map version of the row is older does not matter.
-- The REST routes and the closure read are the next change of this context; until then the use cases are reachable
-  only from the service.
+- The routes are `POST /fleets/{fleetId}/area-closures` (`202`, `Location`), `POST .../area-closures/{closureId}/reopening`
+  (`200`, also for an `OPEN` closure) and the reads `GET .../area-closures/{closureId}` and `GET .../area-closures`; the
+  fleet read carries `areas[].closure` and `robots[].waiting_for_area`, and MCP and A2A read the same (ADR 0006).
+  `area-already-closing`, `area-not-found`, `closure-not-found` and `area-closed` are RETRYABLE (ADR 0004): the state
+  behind each changes inside the replay window.
+- The closure read lists the rows of areas the map no longer has, with nobody inside, so an operator can still reopen one
+  by id; the tick and the fleet map ignore such a row.
+- `robots_inside` has two meanings. The closure's counts the robots holding an element of the area and the robots standing
+  in it (what the tick waits for); `areas[].robots_inside` of the fleet read counts the robots holding an element only, as
+  it did before closures existed. The tick and the closure read share one definition of "inside".
+- A robot waiting for a closing area is visible (`waiting_for_area`) but not alarmed: no fact is raised for the wait, and a
+  wait left behind by a reopening shows nothing until the next tick clears it.
 - `AREA_CLEARANCE_TIMEOUT_SECONDS` is read by `cmd/api` (unset means 60 s) and is not set by the chart.
 - The example floor (`config/map.example.yaml`) carries no area yet (see ADR 0007's known limits), so no
   closure can name an area of it.

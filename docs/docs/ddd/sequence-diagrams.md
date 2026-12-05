@@ -2,7 +2,7 @@
 id: sequence-diagrams
 title: Sequence diagrams
 sidebar_label: Sequence diagrams
-description: "Cancellation of a QUEUED, ASSIGNED and PICKED_UP leg, a deadlock re-route, charging, and recovery after a restart."
+description: "Cancellation of a QUEUED, ASSIGNED and PICKED_UP leg, a deadlock re-route, charging, closing and reopening an area, and recovery after a restart."
 ---
 
 # Sequence diagrams
@@ -70,6 +70,25 @@ sequenceDiagram
   R->>AFC: state (battery >= CHARGE_RESUME_PERCENT, mission done)
   AFC->>R: instantActions stopCharging (stop-uuid), resent after ORDER_RESEND_AFTER while unanswered
   R->>AFC: state (charging false: IDLE, assignable again)
+```
+
+## Closing and reopening an area
+
+```mermaid
+sequenceDiagram
+  participant MFC as material-flow-control
+  participant AFC as amr-fleet-control
+  participant R as robot inside the area
+  MFC->>AFC: POST /area-closures {closure_id, area_id, reason}
+  AFC-->>MFC: 202 CLEARING (no fact yet)
+  Note over AFC: every unit now refuses new reservations in the area
+  R->>AFC: state (the robot leaves the area)
+  Note over AFC: the next tick: TrafficAreaClosed (CLOSED)
+  MFC->>AFC: POST /legs into the area
+  AFC-->>MFC: 422 area-closed
+  MFC->>AFC: POST /area-closures/{closure_id}/reopening
+  AFC-->>MFC: 200 OPEN
+  Note over AFC: TrafficAreaReopened, then the queued legs are assigned in the same unit
 ```
 
 ## Recovery after a restart
