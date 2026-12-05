@@ -14,6 +14,7 @@ import (
 	"github.com/IQVO/amr-fleet-control/internal/application/outbox"
 	"github.com/IQVO/amr-fleet-control/internal/application/ports"
 	"github.com/IQVO/amr-fleet-control/internal/domain/capacity"
+	"github.com/IQVO/amr-fleet-control/internal/domain/closure"
 	"github.com/IQVO/amr-fleet-control/internal/domain/fleetmap"
 	"github.com/IQVO/amr-fleet-control/internal/domain/mission"
 	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
@@ -116,6 +117,8 @@ func refuseTheOtherRepositoryWrites(t *testing.T, ctx context.Context, rw, ro *p
 	t.Helper()
 	rec := fleetrow.Record{MapVersion: "v1", Capacity: capacity.Snapshot{RobotsTotal: 1, At: t0}, HasCapacity: true}
 	assertReadOnlyRefusal(t, "Fleets.Save outside a unit", postgres.NewFleets(ro).Save(ctx, "AMR1", rec))
+	assertReadOnlyRefusal(t, "Closures.Save outside a unit", postgres.NewClosures(ro).Save(ctx, closure.State{FleetID: "AMR1", AreaID: "HALL",
+		ClosureID: "cl-1", Status: closure.StatusClearing, Reason: "maintenance", MapVersion: "v1", HandoffPointIDs: []string{}, RequestedAt: t0}))
 	stored, err := postgres.NewMissions(rw).Get(ctx, "leg-1")
 	if err != nil {
 		t.Fatal(err)
@@ -142,6 +145,9 @@ func refuseTheOtherRepositoryWrites(t *testing.T, ctx context.Context, rw, ro *p
 // Purge changed no row.
 func assertTheOtherRepositoryWritesLeftNothing(t *testing.T, ctx context.Context, rw *postgres.Pool) {
 	t.Helper()
+	if rows, err := postgres.NewClosures(rw).List(ctx, "AMR1"); err != nil || len(rows) != 0 {
+		t.Fatalf("closures after the refused Closures.Save = %v %v, want none", rows, err)
+	}
 	if _, ok, err := postgres.NewFleets(rw).Get(ctx, "AMR1"); ok || err != nil {
 		t.Fatalf("fleet AMR1 after the refused Fleets.Save: stored=%v %v, want no row", ok, err)
 	}
