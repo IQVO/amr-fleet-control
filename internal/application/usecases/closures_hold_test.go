@@ -185,8 +185,8 @@ func TestANewLegIntoAClosingAreaIsRefusedByPickupOrDropAndNothingIsStored(t *tes
 			t.Errorf("%s: err = %v, want ErrAreaClosed", name, err)
 			continue
 		}
-		if want := c.in + " is in closing area " + c.area; !strings.Contains(err.Error(), want) {
-			t.Errorf("%s: err = %q, want it to name %q", name, err, want)
+		if want := ErrAreaClosed.Error() + ": " + c.in + " is in closing area " + c.area; err.Error() != want {
+			t.Errorf("%s: err = %q, want exactly %q", name, err, want)
 		}
 		if len(h.openLegs()) != open || len(h.events.All()) != events || len(h.orders("R1")) != orders || len(h.count.saved) != 0 {
 			t.Errorf("%s: the refused request left something behind", name)
