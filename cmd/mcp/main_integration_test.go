@@ -221,7 +221,7 @@ func assertTheToolSet(t *testing.T, s *sdk.ClientSession) {
 		names = append(names, tool.Name)
 	}
 	slices.Sort(names)
-	if err != nil || strings.Join(names, ",") != "get_fleet,get_leg,get_robot,list_open_legs" {
+	if err != nil || strings.Join(names, ",") != "get_area_closure,get_fleet,get_leg,get_robot,list_area_closures,list_open_legs" {
 		t.Fatalf("tools = %v (%v)", names, err)
 	}
 }

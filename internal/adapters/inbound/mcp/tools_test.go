@@ -26,9 +26,40 @@ func (fakeReads) Fleet(_ context.Context, fleetID string) (usecases.FleetView, e
 	}
 	speed, robots := 0.5, 2
 	return usecases.FleetView{FleetID: "AMR1", MapID: "S1", MapVersion: "v1", HandoffPoints: []string{"ST1"},
-		Robots:   []usecases.RobotView{{ID: robot.ID{Manufacturer: "EMU", SerialNumber: "R1"}, State: "IDLE", Connection: "ONLINE", Battery: 90, Available: true, LastSeenAt: t0}},
-		Areas:    []usecases.AreaView{{AreaID: "AISLE", Kind: "SHARED", RobotsInside: []robot.ID{}}, {AreaID: "DOCK", Kind: "ROBOT_ONLY", MaxSpeed: &speed, MaxRobots: &robots, RobotsInside: []robot.ID{{Manufacturer: "EMU", SerialNumber: "R1"}, {Manufacturer: "EMU", SerialNumber: "R2"}}}},
+		Robots: []usecases.RobotView{{ID: robot.ID{Manufacturer: "EMU", SerialNumber: "R1"}, State: "IDLE", Connection: "ONLINE", Battery: 90, Available: true, LastSeenAt: t0,
+			WaitingForArea: &usecases.WaitingView{AreaID: "DOCK", NodeID: "P1", Since: t0.Add(time.Second), ClosureID: "cl-1", ClosureStatus: "CLEARING"}},
+			{ID: robot.ID{Manufacturer: "EMU", SerialNumber: "R2"}, State: "IDLE", Connection: "ONLINE", LastSeenAt: t0}},
+		Areas: []usecases.AreaView{{AreaID: "AISLE", Kind: "SHARED", RobotsInside: []robot.ID{}}, {AreaID: "DOCK", Kind: "ROBOT_ONLY", MaxSpeed: &speed, MaxRobots: &robots, RobotsInside: []robot.ID{{Manufacturer: "EMU", SerialNumber: "R1"}, {Manufacturer: "EMU", SerialNumber: "R2"}},
+			Closure: &usecases.ClosureView{ClosureID: "cl-1", AreaID: "DOCK", Status: "CLEARING", Reason: "maintenance", RequestedAt: t0, Stalled: true,
+				RobotsInside: []robot.ID{{Manufacturer: "EMU", SerialNumber: "R1"}}}}},
 		Capacity: capacity.Snapshot{RobotsTotal: 1, RobotsOnline: 1, RobotsAvailable: 1, At: t0}}, nil
+}
+
+// fakeClosures are the two closures of the fixture: A1 CLEARING and stalled with R1 inside, A2 CLOSED with nobody.
+func fakeClosures() []usecases.ClosureView {
+	return []usecases.ClosureView{
+		{ClosureID: "cl-1", AreaID: "A1", Status: "CLEARING", Reason: "maintenance", RequestedAt: t0, Stalled: true,
+			RobotsInside: []robot.ID{{Manufacturer: "EMU", SerialNumber: "R1"}}},
+		{ClosureID: "cl-2", AreaID: "A2", Status: "CLOSED", Reason: "floor work", RequestedAt: t0, ClearedAt: t0.Add(time.Minute), RobotsInside: []robot.ID{}}}
+}
+
+func (fakeReads) Closure(_ context.Context, fleetID, closureID string) (usecases.ClosureView, error) {
+	if fleetID != "AMR1" {
+		return usecases.ClosureView{}, usecases.ErrFleetNotFound
+	}
+	for _, c := range fakeClosures() {
+		if c.ClosureID == closureID {
+			return c, nil
+		}
+	}
+	return usecases.ClosureView{}, usecases.ErrClosureNotFound
+}
+
+func (fakeReads) Closures(_ context.Context, fleetID string) ([]usecases.ClosureView, error) {
+	if fleetID != "AMR1" {
+		return nil, usecases.ErrFleetNotFound
+	}
+	return fakeClosures(), nil
 }
 
 func (fakeReads) Leg(_ context.Context, _, legID string) (usecases.LegView, error) {
@@ -47,7 +78,8 @@ func (fakeReads) Robot(_ context.Context, _ string, id robot.ID) (usecases.Robot
 	if id.SerialNumber != "R1" {
 		return usecases.RobotView{}, usecases.ErrRobotNotFound
 	}
-	return usecases.RobotView{ID: id, State: "HELD", Connection: "ONLINE", ErrorTypes: []string{"ROBOT_BLOCKED"}, LastSeenAt: t0}, nil
+	return usecases.RobotView{ID: id, State: "HELD", Connection: "ONLINE", ErrorTypes: []string{"ROBOT_BLOCKED"}, LastSeenAt: t0,
+		WaitingForArea: &usecases.WaitingView{AreaID: "DOCK", NodeID: "P1", Since: t0.Add(time.Second), ClosureID: "cl-1", ClosureStatus: "CLEARING"}}, nil
 }
 
 func session(t *testing.T) *sdk.ClientSession {

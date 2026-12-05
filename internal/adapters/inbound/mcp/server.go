@@ -1,4 +1,4 @@
-// Package mcp is amr-fleet-control's read-only MCP surface (agentic standard; ADR 0006): four L1
+// Package mcp is amr-fleet-control's read-only MCP surface (agentic standard; ADR 0006): six L1
 // tools, one resource template and one prompt over the same queries as the REST adapter.
 package mcp
 
@@ -18,9 +18,11 @@ const instructions = "AMR Fleet Control of the warehouse WCS tier (read-only): t
 	"IDLE/EXECUTE/SUSPENDED/HELD/STOPPED with battery and errors, and the capacity counts), the open legs with " +
 	"list_open_legs, one leg with get_leg (status QUEUED/ASSIGNED/PICKED_UP/CANCEL_REQUESTED/DONE/FAILED/CANCELLED, the " +
 	"robot, the failure reason and the robot's errorType) and one robot with get_robot (connection, state, battery, node, " +
-	"mission, errors, factsheet). The fleet resource (warehouse://amr-fleet-control/fleets/{fleetId}) loads the fleet " +
+	"mission, errors, factsheet). The closures of traffic areas are read with get_area_closure (one, by closure id) and " +
+	"list_area_closures (all of the fleet): status OPEN/CLEARING/CLOSED, stalled, the robots inside; get_fleet shows the " +
+	"closure on its area and a robot waiting at a closed area. The fleet resource (warehouse://amr-fleet-control/fleets/{fleetId}) loads the fleet " +
 	"without a tool call, and the review_leg prompt is the operator SOP for a leg. Nothing here changes data: requesting " +
-	"and cancelling legs are REST operations that material-flow-control calls."
+	"and cancelling legs and closing and reopening an area are REST operations that material-flow-control calls."
 
 // NewServer builds the MCP server.
 func NewServer(deps Deps) *mcp.Server {

@@ -21,6 +21,8 @@ type Reads interface {
 	Leg(ctx context.Context, fleetID, legID string) (usecases.LegView, error)
 	OpenLegs(ctx context.Context, fleetID string) ([]usecases.LegView, error)
 	Robot(ctx context.Context, fleetID string, id robot.ID) (usecases.RobotView, error)
+	Closure(ctx context.Context, fleetID, closureID string) (usecases.ClosureView, error)
+	Closures(ctx context.Context, fleetID string) ([]usecases.ClosureView, error)
 }
 
 // Deps are the adapter's dependencies; FleetID names the fleet in the prompt.
@@ -52,7 +54,8 @@ func (d Deps) registerTools(server *mcp.Server) {
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: &closedWorld},
 		Description: "Read the fleet: map id and version, the handoff points (AS/RS ports and stations), every robot with its " +
 			"connection, PackML state (IDLE, EXECUTE, SUSPENDED = charging, HELD = a blocking error: a robot error, a protective field violation or an emergency stop, STOPPED = offline or stale), " +
-			"battery, node and errors, the traffic areas with their kind, limits and the robots inside them, and the capacity counts. " +
+			"battery, node and errors, the traffic areas with their kind, limits and the robots inside them (and, while an area is closing or closed, its closure), " +
+			"a robot waiting at a closed area (waitingForArea: the area, the node, since when, the closure) and the capacity counts. " +
 			"Read-only; an unknown fleet fails with fleet-not-found."}, d.getFleet)
 	addTool(server, &mcp.Tool{Name: "list_open_legs", Meta: authorityMeta(authorityL1),
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: &closedWorld},
@@ -71,6 +74,7 @@ func (d Deps) registerTools(server *mcp.Server) {
 			"stands on, its mission, its active error types, when it last reported, and its factsheet. Read-only; an unknown " +
 			"fleet fails with fleet-not-found, a robot not seen yet with robot-not-found (a robot appears on its first " +
 			"report, so a later read may find it)."}, d.getRobot)
+	d.registerClosureTools(server)
 }
 
 func (d Deps) getFleet(ctx context.Context, in fleetInput) (any, error) {
@@ -150,6 +154,10 @@ func robotPayload(v usecases.RobotView) map[string]any {
 	if v.MissionID != "" {
 		out["missionId"] = v.MissionID
 	}
+	if w := v.WaitingForArea; w != nil {
+		out["waitingForArea"] = map[string]any{"areaId": w.AreaID, "nodeId": w.NodeID, "since": stamp(w.Since), "closureId": w.ClosureID,
+			"closureStatus": w.ClosureStatus}
+	}
 	if v.HasFactsheet {
 		out["factsheet"] = map[string]any{"seriesName": v.Factsheet.SeriesName, "maxSpeed": v.Factsheet.MaxSpeed, "maxLoadMass": v.Factsheet.MaxLoadMass}
 	}
@@ -167,8 +175,11 @@ func fleetPayload(v usecases.FleetView) map[string]any {
 		for _, id := range a.RobotsInside {
 			inside = append(inside, id.Key())
 		}
-		areas = append(areas, map[string]any{"areaId": a.AreaID, "kind": a.Kind, "maxSpeed": a.MaxSpeed, "maxRobots": a.MaxRobots,
-			"robotsInside": inside})
+		area := map[string]any{"areaId": a.AreaID, "kind": a.Kind, "maxSpeed": a.MaxSpeed, "maxRobots": a.MaxRobots, "robotsInside": inside}
+		if a.Closure != nil {
+			area["closure"] = closurePayload(*a.Closure)
+		}
+		areas = append(areas, area)
 	}
 	c := v.Capacity
 	return map[string]any{"fleetId": v.FleetID, "mapId": v.MapID, "mapVersion": v.MapVersion, "handoffPoints": v.HandoffPoints,

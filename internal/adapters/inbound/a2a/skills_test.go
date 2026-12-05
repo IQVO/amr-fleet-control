@@ -26,7 +26,8 @@ func (reads) Fleet(_ context.Context, id string) (usecases.FleetView, error) {
 	speed, robots := 0.5, 2
 	return usecases.FleetView{FleetID: "AMR1", MapID: "S1", MapVersion: "v1", HandoffPoints: []string{"ST1"},
 		Areas: []usecases.AreaView{{AreaID: "AISLE", Kind: "SHARED", RobotsInside: []robot.ID{}},
-			{AreaID: "DOCK", Kind: "ROBOT_ONLY", MaxSpeed: &speed, MaxRobots: &robots, RobotsInside: []robot.ID{{Manufacturer: "EMU", SerialNumber: "R1"}}}}}, nil
+			{AreaID: "DOCK", Kind: "ROBOT_ONLY", MaxSpeed: &speed, MaxRobots: &robots, RobotsInside: []robot.ID{{Manufacturer: "EMU", SerialNumber: "R1"}},
+				Closure: func() *usecases.ClosureView { c := dockClosure(); return &c }()}}}, nil
 }
 
 func (reads) Leg(_ context.Context, _, id string) (usecases.LegView, error) {
@@ -42,7 +43,33 @@ func (reads) OpenLegs(context.Context, string) ([]usecases.LegView, error) {
 }
 
 func (reads) Robot(_ context.Context, _ string, id robot.ID) (usecases.RobotView, error) {
+	if id.SerialNumber == "R1" {
+		return usecases.RobotView{ID: id, State: "IDLE", Connection: "ONLINE", LastSeenAt: t0,
+			WaitingForArea: &usecases.WaitingView{AreaID: "DOCK", NodeID: "P1", Since: t0.Add(time.Second), ClosureID: "cl-1", ClosureStatus: "CLEARING"}}, nil
+	}
 	return usecases.RobotView{}, usecases.ErrRobotNotFound
+}
+
+func (reads) Closure(_ context.Context, fleetID, closureID string) (usecases.ClosureView, error) {
+	if fleetID != "AMR1" {
+		return usecases.ClosureView{}, usecases.ErrFleetNotFound
+	}
+	if closureID != "cl-1" {
+		return usecases.ClosureView{}, usecases.ErrClosureNotFound
+	}
+	return dockClosure(), nil
+}
+
+func (reads) Closures(_ context.Context, fleetID string) ([]usecases.ClosureView, error) {
+	if fleetID != "AMR1" {
+		return nil, usecases.ErrFleetNotFound
+	}
+	return []usecases.ClosureView{dockClosure()}, nil
+}
+
+func dockClosure() usecases.ClosureView {
+	return usecases.ClosureView{ClosureID: "cl-1", AreaID: "DOCK", Status: "CLEARING", Reason: "maintenance", RequestedAt: t0, Stalled: true,
+		RobotsInside: []robot.ID{{Manufacturer: "EMU", SerialNumber: "R1"}}}
 }
 
 func ask(t *testing.T, payload string) map[string]any {
@@ -122,7 +149,7 @@ func TestTheCardIsReadOnlyAtL1(t *testing.T) {
 			t.Errorf("skill %s = %+v", s.ID, s)
 		}
 	}
-	if len(ids) != 4 || !ids["get_fleet"] || !ids["list_open_legs"] || !ids["get_leg"] || !ids["get_robot"] {
+	if len(ids) != 6 || !ids["get_fleet"] || !ids["list_open_legs"] || !ids["get_leg"] || !ids["get_robot"] || !ids["get_area_closure"] || !ids["list_area_closures"] {
 		t.Fatalf("skills = %v", ids)
 	}
 }

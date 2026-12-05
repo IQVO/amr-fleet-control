@@ -13,6 +13,7 @@ import (
 	"github.com/IQVO/amr-fleet-control/internal/application/fleetrow"
 	"github.com/IQVO/amr-fleet-control/internal/application/usecases"
 	mapfile "github.com/IQVO/amr-fleet-control/internal/config"
+	"github.com/IQVO/amr-fleet-control/internal/domain/closure"
 	"github.com/IQVO/amr-fleet-control/internal/domain/fleetmap"
 	"github.com/IQVO/amr-fleet-control/internal/domain/mission"
 	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
@@ -21,7 +22,7 @@ import (
 // realReader is usecases.NewReader (the Reads cmd/mcp wires) over the memory repositories: the example
 // map plus one traffic area DOCK over P1-P2, the fleet row of that map's version holding P1 for
 // EMU/R1, the robot EMU/R1 at P1 and one QUEUED leg ST1 -> ASRS1-IN1 of container C1.
-func realReader(t *testing.T) inboundmcp.Reads {
+func realReader(t *testing.T, rows ...closure.State) inboundmcp.Reads {
 	t.Helper()
 	m := mapWithDock(t)
 	store := memory.NewStore()
@@ -38,12 +39,18 @@ func realReader(t *testing.T) inboundmcp.Reads {
 	if err := memory.NewMissions(store).Insert(context.Background(), leg); err != nil {
 		t.Fatal(err)
 	}
+	closures := memory.NewClosures(store)
+	for _, row := range rows {
+		if err := closures.Save(context.Background(), row); err != nil {
+			t.Fatal(err)
+		}
+	}
 	fleets := memory.NewFleets(store)
 	if err := fleets.Save(context.Background(), "AMR1", fleetrow.Record{MapVersion: m.Version(),
 		Reservations: fleetmap.State{Nodes: map[string]string{"P1": "EMU/R1"}}}); err != nil {
 		t.Fatal(err)
 	}
-	reads, err := usecases.NewReader(m, usecases.DefaultConfig(), memory.NewRobots(store), memory.NewMissions(store), fleets, memory.NewClosures(store), memory.NewClock(t0))
+	reads, err := usecases.NewReader(m, usecases.DefaultConfig(), memory.NewRobots(store), memory.NewMissions(store), fleets, closures, memory.NewClock(t0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,10 +135,12 @@ func TestToolDescriptionsNameTheirNotFoundSlugsWithoutFinality(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string][]string{
-		"get_fleet":      {"fleet-not-found"},
-		"list_open_legs": {"fleet-not-found"},
-		"get_leg":        {"fleet-not-found", "leg-not-found"},
-		"get_robot":      {"fleet-not-found", "robot-not-found"},
+		"get_fleet":          {"fleet-not-found"},
+		"list_open_legs":     {"fleet-not-found"},
+		"get_leg":            {"fleet-not-found", "leg-not-found"},
+		"get_robot":          {"fleet-not-found", "robot-not-found"},
+		"get_area_closure":   {"fleet-not-found", "closure-not-found"},
+		"list_area_closures": {"fleet-not-found"},
 	}
 	for _, tool := range tools.Tools {
 		for _, slug := range want[tool.Name] {

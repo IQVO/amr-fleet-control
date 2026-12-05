@@ -76,10 +76,12 @@ func TestEveryToolCallIsOneSpanWithTheAuthority(t *testing.T) {
 	sr := recordSpans(t)
 	s := session(t)
 	calls := map[string]map[string]any{
-		"get_fleet":      {"fleetId": "AMR1"},
-		"list_open_legs": {"fleetId": "AMR1"},
-		"get_leg":        {"fleetId": "AMR1", "legId": "leg-1"},
-		"get_robot":      {"fleetId": "AMR1", "manufacturer": "EMU", "serialNumber": "R1"},
+		"get_fleet":          {"fleetId": "AMR1"},
+		"list_open_legs":     {"fleetId": "AMR1"},
+		"get_leg":            {"fleetId": "AMR1", "legId": "leg-1"},
+		"get_robot":          {"fleetId": "AMR1", "manufacturer": "EMU", "serialNumber": "R1"},
+		"get_area_closure":   {"fleetId": "AMR1", "closureId": "cl-1"},
+		"list_area_closures": {"fleetId": "AMR1"},
 	}
 	for name, args := range calls {
 		if _, isErr := call(t, s, name, args); isErr {

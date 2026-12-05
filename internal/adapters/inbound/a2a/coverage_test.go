@@ -60,6 +60,14 @@ func (brokenReads) Robot(context.Context, string, robot.ID) (usecases.RobotView,
 	return usecases.RobotView{}, errBroken
 }
 
+func (brokenReads) Closure(context.Context, string, string) (usecases.ClosureView, error) {
+	return usecases.ClosureView{}, errBroken
+}
+
+func (brokenReads) Closures(context.Context, string) ([]usecases.ClosureView, error) {
+	return nil, errBroken
+}
+
 func TestEverySkillAnswersItsDataAndSummary(t *testing.T) {
 	client := agent(t, busyReads{})
 	env, text := send(t, client, skill("get_fleet", map[string]any{"fleetId": "AMR1"}))

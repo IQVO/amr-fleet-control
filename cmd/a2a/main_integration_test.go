@@ -205,7 +205,7 @@ func servedCard(t *testing.T, base string) *a2a.AgentCard {
 func exerciseEverySkill(t *testing.T, base string) {
 	t.Helper()
 	card := servedCard(t, base)
-	if len(card.SupportedInterfaces) != 1 || card.SupportedInterfaces[0].URL != base+"/a2a" || len(card.Skills) != 4 {
+	if len(card.SupportedInterfaces) != 1 || card.SupportedInterfaces[0].URL != base+"/a2a" || len(card.Skills) != 6 {
 		t.Fatalf("served card = %+v", card)
 	}
 	client, err := a2aclient.NewFromCard(context.Background(), card)

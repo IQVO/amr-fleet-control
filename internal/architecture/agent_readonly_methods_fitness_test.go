@@ -30,7 +30,7 @@ import (
 // agentWriteVerbAllowances with the reason.
 var agentWriteVerbs = []string{"Save", "Insert", "Exec", "Begin", "BeginTx", "CopyFrom", "SendBatch", "Enqueue",
 	"Append", "Lock", "Purge", "Delete", "Update",
-	"RequestLeg", "CancelLeg", "HandleState", "HandleConnection", "HandleFactsheet", "Tick", "Recover", "UnitOfWork", "AfterCommit",
+	"RequestLeg", "CancelLeg", "RequestClosure", "ReopenClosure", "HandleState", "HandleConnection", "HandleFactsheet", "Tick", "Recover", "UnitOfWork", "AfterCommit",
 	"Query", "QueryRow", "Acquire", "AcquireFunc", "AcquireAllIdle", "Conn", "PgConn", "ExecParams", "Hijack"}
 
 // agentWriteVerbsPinned is a second, deliberate copy of the list. The fixtures generated from
@@ -38,7 +38,7 @@ var agentWriteVerbs = []string{"Save", "Insert", "Exec", "Begin", "BeginTx", "Co
 // would fail; the fixtures generated from this copy do not.
 var agentWriteVerbsPinned = []string{"Save", "Insert", "Exec", "Begin", "BeginTx", "CopyFrom", "SendBatch", "Enqueue",
 	"Append", "Lock", "Purge", "Delete", "Update",
-	"RequestLeg", "CancelLeg", "HandleState", "HandleConnection", "HandleFactsheet", "Tick", "Recover", "UnitOfWork", "AfterCommit",
+	"RequestLeg", "CancelLeg", "RequestClosure", "ReopenClosure", "HandleState", "HandleConnection", "HandleFactsheet", "Tick", "Recover", "UnitOfWork", "AfterCommit",
 	"Query", "QueryRow", "Acquire", "AcquireFunc", "AcquireAllIdle", "Conn", "PgConn", "ExecParams", "Hijack"}
 
 // agentWriteVerbAllowances maps an exact selector expression (types.ExprString) to why it is not a write. Empty:
@@ -93,7 +93,11 @@ func TestAgentReadOnlySensorRefusesWriteMethodsAndRawDrivers(t *testing.T) {
 		"a method value of a write":            "package x\n" + pg + "func f() { save := postgres.NewRobots(nil).Save; _ = save }\n",
 		"a write method through a field":       "package x\nfunc (d deps) f() { _, _ = d.pool.Begin(ctx) }\n",
 		"a method expression of a write":       "package x\n" + pg + "var _ = (*postgres.Robots).Save\n",
+		"Save on the closure reader":           "package x\n" + pg + "func f() { _ = postgres.NewClosureReader(nil).Save(ctx, nil) }\n",
+		"Save on a closure reader variable":    "package x\n" + pg + "func f() { r := postgres.NewClosureReader(nil); _ = r.Save(ctx, nil) }\n",
 		"a write use case on the reader":       "package x\nfunc f(r reader) { _, _ = r.RequestLeg(ctx, req) }\n",
+		"a closure request on the reader":      "package x\nfunc f(r reader) { _, _ = r.RequestClosure(ctx, req) }\n",
+		"a reopening on the reader":            "package x\nfunc f(r reader) { _, _ = r.ReopenClosure(ctx, fleet, id) }\n",
 		"the reader's unit of work":            "package x\nfunc f(r reader) { _ = r.UnitOfWork() }\n",
 		// carry (Task 18 review): raw SQL through the pool.
 		"raw SQL through pool.Query":    "package x\n" + pg + "func f() { p, _ := postgres.NewReadOnlyPool(ctx, dsn); _, _ = p.Query(ctx, \"DELETE FROM missions\") }\n",

@@ -1,4 +1,4 @@
-// Package a2a is amr-fleet-control's read-only A2A agent (agentic standard; ADR 0006): four L1
+// Package a2a is amr-fleet-control's read-only A2A agent (agentic standard; ADR 0006): six L1
 // skills over the same queries as the REST and MCP adapters. Domain problems travel inside the
 // message envelope, never as JSON-RPC errors.
 package a2a
@@ -24,6 +24,8 @@ type Reads interface {
 	Leg(ctx context.Context, fleetID, legID string) (usecases.LegView, error)
 	OpenLegs(ctx context.Context, fleetID string) ([]usecases.LegView, error)
 	Robot(ctx context.Context, fleetID string, id robot.ID) (usecases.RobotView, error)
+	Closure(ctx context.Context, fleetID, closureID string) (usecases.ClosureView, error)
+	Closures(ctx context.Context, fleetID string) ([]usecases.ClosureView, error)
 }
 
 // Deps are the adapter's dependencies.
@@ -48,7 +50,7 @@ func Card(cfg Config) *a2a.AgentCard {
 		Skills: []a2a.AgentSkill{
 			{
 				ID: skillGetFleet, Name: "Read the fleet",
-				Description: "The map version, handoff points, every robot's PackML state, battery and errors, the traffic areas with their kind, limits and the robots inside them, and the capacity counts. Arguments: fleetId (required). Answers a fleet-not-found problem for a fleet the map does not name. Persists nothing.",
+				Description: "The map version, handoff points, every robot's PackML state, battery and errors, the traffic areas with their kind, limits, the robots inside them and, while an area is closing or closed, its closure, a robot waiting at a closed area (waitingForArea), and the capacity counts. Arguments: fleetId (required). Answers a fleet-not-found problem for a fleet the map does not name. Persists nothing.",
 				Tags:        []string{"amr-fleet-control", "fleet", "capacity", "read", "authority:L1"},
 				InputModes:  []string{contentTypeJSON},
 				Examples:    []string{`{"skill":"get_fleet","arguments":{"fleetId":"AMR1"}}`},
@@ -69,10 +71,24 @@ func Card(cfg Config) *a2a.AgentCard {
 			},
 			{
 				ID: skillGetRobot, Name: "Read one robot",
-				Description: "One robot: connection, PackML state, battery, charging, availability, node, mission, errors. Arguments: fleetId, manufacturer, serialNumber (required). Answers a fleet-not-found problem for an unknown fleet and a robot-not-found problem for a robot not seen yet (a robot appears on its first report, so a later read may find it).",
+				Description: "One robot: connection, PackML state, battery, charging, availability, node, mission, errors and, while it waits at a closed area, waitingForArea. Arguments: fleetId, manufacturer, serialNumber (required). Answers a fleet-not-found problem for an unknown fleet and a robot-not-found problem for a robot not seen yet (a robot appears on its first report, so a later read may find it).",
 				Tags:        []string{"amr-fleet-control", "robot", "read", "authority:L1"},
 				InputModes:  []string{contentTypeJSON},
 				Examples:    []string{`{"skill":"get_robot","arguments":{"fleetId":"AMR1","manufacturer":"EMU","serialNumber":"R1"}}`},
+			},
+			{
+				ID: skillGetAreaClosure, Name: "Read one area closure",
+				Description: "One area closure by the id its caller named: area, status (CLEARING, CLOSED or OPEN), reason, when it was requested and cleared, whether the clearance stalled and the robots inside. Arguments: fleetId, closureId (required). Answers a fleet-not-found problem for an unknown fleet and a closure-not-found problem for an unknown closure. Persists nothing.",
+				Tags:        []string{"amr-fleet-control", "area", "closure", "read", "authority:L1"},
+				InputModes:  []string{contentTypeJSON},
+				Examples:    []string{`{"skill":"get_area_closure","arguments":{"fleetId":"AMR1","closureId":"cl-maintenance-1"}}`},
+			},
+			{
+				ID: skillListAreaClosures, Name: "List the area closures",
+				Description: "Every area closure of the fleet in area id order, the OPEN ones too, each the same shape as get_area_closure. Arguments: fleetId (required). Answers a fleet-not-found problem for a fleet the map does not name (never an empty list). Persists nothing.",
+				Tags:        []string{"amr-fleet-control", "area", "closure", "read", "authority:L1"},
+				InputModes:  []string{contentTypeJSON},
+				Examples:    []string{`{"skill":"list_area_closures","arguments":{"fleetId":"AMR1"}}`},
 			},
 		},
 	}
