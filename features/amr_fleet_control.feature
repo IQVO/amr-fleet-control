@@ -156,3 +156,69 @@ Feature: amr-fleet-control assigns legs to robots and keeps them out of each oth
     And 1 "ContainerPickedUp" event was published for "C3"
     And 1 "LegCompleted" event was published for "C3"
     And 0 "LegFailed" events were published for "C3"
+
+  Scenario: closing an empty area: it is closed after one tick and takes no new leg
+    Given the closing floor
+    And robot "R1" is online at "P1" with 90% battery
+    When the area "HALL" is closed as "cl-1" because of "floor maintenance"
+    Then the closure "cl-1" is "CLEARING"
+    When 1 second passes
+    Then the closure "cl-1" is "CLOSED"
+    And 1 "TrafficAreaClosed" fact was published for area "HALL"
+    And requesting container "C1" from "S1" to "DOCK" is refused with "area-closed"
+    And requesting container "C2" from "DOCK" to "S2" is refused with "area-closed"
+    And requesting container "C3" from "S1" to "S2" is accepted
+
+  Scenario: a robot inside leaves, a crossing robot waits outside, and the area closes after the drain
+    Given the closing floor
+    And robot "R2" is online at "B1" with 90% battery
+    And robot "R3" is online at "P1" with 90% battery
+    When container "C1" is requested from "S1" to "S2"
+    Then the leg of "C1" is assigned to "R3"
+    When robot "R3" drives its order up to the pickup
+    And the area "HALL" is closed as "cl-1" because of "floor maintenance"
+    And 1 second passes
+    Then robot "R2" was sent to "P2"
+    And the closure "cl-1" is "CLEARING"
+    When robot "R3" reaches route index 2
+    Then robot "R3" waits for "M1" because the area "HALL" is closing
+    When robot "R2" drives its orders to the end
+    And 1 second passes
+    Then the closure "cl-1" is "CLOSED"
+    And 1 "TrafficAreaClosed" fact was published for area "HALL"
+    And robot "R3" waits for "M1" because the area "HALL" is closing
+
+  Scenario: a held robot inside keeps the area clearing and the stall names it once
+    Given the closing floor
+    And robot "R2" is online at "B1" with 90% battery
+    When the area "HALL" is closed as "cl-1" because of "floor maintenance"
+    And 1 second passes
+    And robot "R2" acknowledges its order
+    And robot "R2" reports a protective field violation
+    Then robot "R2" is "HELD"
+    When 59 seconds pass
+    Then 0 "TrafficAreaClearanceStalled" facts were published for area "HALL"
+    When 1 second passes
+    Then 1 "TrafficAreaClearanceStalled" fact was published for area "HALL"
+    And the clearance stall of area "HALL" names robot "R2" only
+    And the closure "cl-1" is "CLEARING"
+    When 5 seconds pass
+    Then 1 "TrafficAreaClearanceStalled" fact was published for area "HALL"
+
+  Scenario: reopening an area releases the leg that waited for it
+    Given the closing floor
+    And robot "R1" is online at "P1" with 90% battery
+    When container "C1" is requested from "S1" to "S2"
+    Then the leg of "C1" is assigned to "R1"
+    When container "C2" is requested from "S2" to "DOCK"
+    Then the leg of "C2" is "QUEUED"
+    When the area "HALL" is closed as "cl-1" because of "floor maintenance"
+    And 1 second passes
+    And robot "R4" is online at "P2" with 90% battery
+    Then the leg of "C2" is "QUEUED"
+    And requesting container "C3" from "S1" to "DOCK" is refused with "area-closed"
+    When the closure "cl-1" is reopened
+    Then the leg of "C2" is assigned to "R4"
+    And 1 "TrafficAreaReopened" fact was published for area "HALL"
+    And the closure "cl-1" is "OPEN"
+    And requesting container "C3" from "S1" to "DOCK" is accepted

@@ -31,6 +31,7 @@ type world struct {
 	events   *memory.Events
 	fleets   *memory.Fleets
 	missions *memory.Missions
+	closures *memory.Closures
 	bots     map[string]*bot
 	legs     map[string]string // container -> leg id
 }
@@ -39,10 +40,11 @@ func (w *world) start(m *fleetmap.Map, ahead int) error {
 	s := memory.NewStore()
 	w.m, w.clock, w.down, w.events = m, memory.NewClock(t0), memory.NewDownlink(), memory.NewEvents(s)
 	w.fleets, w.missions, w.bots, w.legs = memory.NewFleets(s), memory.NewMissions(s), map[string]*bot{}, map[string]string{}
+	w.closures = memory.NewClosures(s)
 	cfg := usecases.DefaultConfig()
 	cfg.ReleaseAhead = ahead
 	svc, err := usecases.NewService(m, cfg, usecases.Deps{UoW: memory.NewUnitOfWork(s), Fleets: w.fleets,
-		Robots: memory.NewRobots(s), Missions: w.missions, Closures: memory.NewClosures(s), Sink: w.events, Downlink: w.down, Clock: w.clock,
+		Robots: memory.NewRobots(s), Missions: w.missions, Closures: w.closures, Sink: w.events, Downlink: w.down, Clock: w.clock,
 		IDs: memory.NewIDs("u"), Metrics: memory.NewMetrics(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	w.svc = svc
 	return err
@@ -408,4 +410,5 @@ func initializeScenario(sc *godog.ScenarioContext) {
 	sc.Step(`^robot "(\w+)" rejects its order with "([A-Z_]+)"$`, w.reject)
 	sc.Step(`^(\d+) seconds? pass(?:es)?$`, w.pass)
 	carrySteps(sc, w) // carry (Task 10 review)
+	closureSteps(sc, w)
 }
