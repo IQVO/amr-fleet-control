@@ -3,6 +3,7 @@ package usecases
 import (
 	"time"
 
+	"github.com/IQVO/amr-fleet-control/internal/domain/closure"
 	"github.com/IQVO/amr-fleet-control/internal/domain/mission"
 	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
 )
@@ -29,4 +30,22 @@ func legView(fleetID string, m *mission.Mission) LegView {
 		Reference: m.Reference(), Status: string(m.Status()), Robot: m.Robot(), Reason: string(m.Reason()),
 		RobotError: m.RobotError(), MapVersion: m.MapVersion(), AcceptedAt: m.AcceptedAt(), AssignedAt: m.AssignedAt(),
 		PickedUpAt: m.PickedUpAt(), EndedAt: m.EndedAt()}
+}
+
+// ClosureView is the read model of one area's closure (ADR 0008). Status is OPEN, CLEARING or CLOSED; a zero
+// time is none; RobotsInside is never nil.
+type ClosureView struct {
+	ClosureID, AreaID, Status, Reason string
+	RequestedAt, ClearedAt            time.Time
+	RobotsInside                      []robot.ID
+}
+
+// closureView renders a closure with the robots inside its area. An OPEN closure has none inside.
+func closureView(c *closure.AreaClosure, inside []robot.ID) ClosureView {
+	in := []robot.ID{}
+	if c.Status() != closure.StatusOpen {
+		in = append(in, inside...)
+	}
+	return ClosureView{ClosureID: c.ClosureID(), AreaID: c.AreaID(), Status: string(c.Status()), Reason: c.Reason(),
+		RequestedAt: c.RequestedAt(), ClearedAt: c.ClearedAt(), RobotsInside: in}
 }
