@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/IQVO/amr-fleet-control/internal/application/ports"
+	"github.com/IQVO/amr-fleet-control/internal/domain/closure"
 	"github.com/IQVO/amr-fleet-control/internal/domain/fleetmap"
 	"github.com/IQVO/amr-fleet-control/internal/domain/mission"
 )
@@ -23,11 +24,16 @@ var (
 	ErrContainerBusy      = errors.New("an open leg already moves the container")
 	ErrFleetUnavailable   = errors.New("no robot of the fleet is online")
 	ErrReadOnly           = errors.New("this service instance is read-only (cmd/mcp, cmd/a2a)")
+	ErrAreaNotFound       = errors.New("area not found")
+	ErrClosureNotFound    = errors.New("closure not found")
+	ErrAreaClosed         = errors.New("a handoff point of the leg is in a closing area")
 
 	ErrLegNotFound    = ports.ErrLegNotFound
 	ErrRobotNotFound  = ports.ErrRobotNotFound
 	ErrNotCancellable = mission.ErrNotCancellable
 	ErrLegEnded       = mission.ErrLegEnded
+
+	ErrAlreadyClosing = closure.ErrAlreadyClosing
 )
 
 // Config holds the fleet policies (decisions D6-D12, D19).
@@ -43,12 +49,14 @@ type Config struct {
 	DeadlockTimeout time.Duration
 	BlockedTimeout  time.Duration
 	OfflineTimeout  time.Duration
+	// ClearanceTimeout is how long a closing area may stay CLEARING before the clearance stall is raised.
+	ClearanceTimeout time.Duration
 }
 
 func DefaultConfig() Config {
 	return Config{ChargeLow: 20, ChargeResume: 80, ReleaseAhead: 2, NodeTolerance: 0.25,
 		StaleAfter: 90 * time.Second, ResendAfter: 5 * time.Second, ResendLimit: 3, RerouteAfter: 10 * time.Second,
-		DeadlockTimeout: 60 * time.Second, BlockedTimeout: 60 * time.Second, OfflineTimeout: 60 * time.Second}
+		DeadlockTimeout: 60 * time.Second, BlockedTimeout: 60 * time.Second, OfflineTimeout: 60 * time.Second, ClearanceTimeout: 60 * time.Second}
 }
 
 // Validate refuses a configuration the policies cannot run with.
@@ -63,7 +71,8 @@ func (c Config) Validate() error {
 		name string
 		v    time.Duration
 	}{{"ROBOT_STALE_AFTER", c.StaleAfter}, {"ORDER_RESEND_AFTER", c.ResendAfter}, {"REROUTE_AFTER", c.RerouteAfter},
-		{"DEADLOCK_TIMEOUT", c.DeadlockTimeout}, {"ROBOT_BLOCKED_TIMEOUT", c.BlockedTimeout}, {"ROBOT_OFFLINE_TIMEOUT", c.OfflineTimeout}} {
+		{"DEADLOCK_TIMEOUT", c.DeadlockTimeout}, {"ROBOT_BLOCKED_TIMEOUT", c.BlockedTimeout}, {"ROBOT_OFFLINE_TIMEOUT", c.OfflineTimeout},
+		{"AREA_CLEARANCE_TIMEOUT_SECONDS", c.ClearanceTimeout}} {
 		if d.v <= 0 {
 			return fmt.Errorf("%w: %s must be > 0", ErrInvalidConfig, d.name)
 		}

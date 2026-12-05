@@ -4,12 +4,14 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/IQVO/amr-fleet-control/internal/adapters/outbound/memory"
 	"github.com/IQVO/amr-fleet-control/internal/application/usecases"
 	"github.com/IQVO/amr-fleet-control/internal/application/vda"
+	"github.com/IQVO/amr-fleet-control/internal/domain/closure"
 	"github.com/IQVO/amr-fleet-control/internal/domain/mission"
 	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
 )
@@ -85,11 +87,18 @@ func TestConfigValidateRefusesUnusablePolicies(t *testing.T) {
 		"DeadlockTimeout 0":        func(c *usecases.Config) { c.DeadlockTimeout = 0 },
 		"BlockedTimeout 0":         func(c *usecases.Config) { c.BlockedTimeout = 0 },
 		"OfflineTimeout -1s":       func(c *usecases.Config) { c.OfflineTimeout = -time.Second },
+		"ClearanceTimeout 0":       func(c *usecases.Config) { c.ClearanceTimeout = 0 },
+		"ClearanceTimeout -1s":     func(c *usecases.Config) { c.ClearanceTimeout = -time.Second },
 	} {
 		c := usecases.DefaultConfig()
 		tune(&c)
 		if err := c.Validate(); !errors.Is(err, usecases.ErrInvalidConfig) {
 			t.Errorf("%s: Validate = %v", name, err)
+		}
+		if name == "ClearanceTimeout 0" {
+			if err := c.Validate(); !strings.Contains(err.Error(), "AREA_CLEARANCE_TIMEOUT_SECONDS") {
+				t.Errorf("%s: the error does not name the variable: %v", name, err)
+			}
 		}
 	}
 	c := usecases.DefaultConfig()
@@ -129,6 +138,30 @@ func TestNewServiceRefusesAMissingMapOrDependency(t *testing.T) {
 		drop(&d)
 		if _, err := usecases.NewService(m, usecases.DefaultConfig(), d); !errors.Is(err, usecases.ErrInvalidConfig) {
 			t.Errorf("without %s: NewService = %v", name, err)
+		}
+	}
+}
+
+func TestTheDefaultClearanceTimeoutIsSixtySeconds(t *testing.T) {
+	if got := usecases.DefaultConfig().ClearanceTimeout; got != 60*time.Second {
+		t.Fatalf("ClearanceTimeout = %v, want 60s", got)
+	}
+}
+
+func TestTheClosureErrorsAreDistinctAndReExportTheAggregates(t *testing.T) {
+	if !errors.Is(usecases.ErrAlreadyClosing, closure.ErrAlreadyClosing) {
+		t.Fatal("ErrAlreadyClosing is not the aggregate's")
+	}
+	all := []error{usecases.ErrAreaNotFound, usecases.ErrClosureNotFound, usecases.ErrAreaClosed, usecases.ErrAlreadyClosing}
+	want := []string{"area not found", "closure not found", "a handoff point of the leg is in a closing area", closure.ErrAlreadyClosing.Error()}
+	for i, e := range all {
+		if e.Error() != want[i] {
+			t.Errorf("error %d = %q, want %q", i, e, want[i])
+		}
+		for j, o := range all {
+			if i != j && errors.Is(e, o) {
+				t.Errorf("%v is %v", e, o)
+			}
 		}
 	}
 }

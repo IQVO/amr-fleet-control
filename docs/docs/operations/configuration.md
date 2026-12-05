@@ -42,6 +42,7 @@ Source: `cmd/api/config.go` (`loadConfig`), `usecases.DefaultConfig`, `usecases.
 | `DEADLOCK_TIMEOUT_SECONDS` | `60` | A wait-for cycle older than this fails its youngest leg `ROBOT_BLOCKED`; an integer >= 1. |
 | `ROBOT_BLOCKED_TIMEOUT_SECONDS` | `60` | A robot `HELD` longer than this fails its leg `ROBOT_BLOCKED`; an integer >= 1. |
 | `ROBOT_OFFLINE_TIMEOUT_SECONDS` | `60` | A robot `STOPPED` longer than this fails its leg `ROBOT_OFFLINE`; an integer >= 1. |
+| `AREA_CLEARANCE_TIMEOUT_SECONDS` | `60` | A closing area still `CLEARING` this long after the closure started (or was reverted) raises `TrafficAreaClearanceStalled`, once per clearing period; an integer >= 1. The chart does not set it. |
 
 ## cmd/mcp
 
