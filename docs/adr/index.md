@@ -17,3 +17,4 @@ sidebar_position: 0
 | [0005](0005-adopt-the-fleet-observability-standard.md) | Adopt the fleet observability standard from the first release | Accepted (2026-11-20) |
 | [0006](0006-read-only-mcp-and-a2a-surfaces.md) | Read-only MCP (:8090) and A2A (:8093) surfaces at authority L1 | Accepted (2026-11-20) |
 | [0007](0007-traffic-areas-their-limits-and-the-safety-state.md) | Traffic areas, their limits and the safety state | Accepted (2026-12-03) |
+| [0008](0008-area-closures.md) | Area closures | Accepted (2026-12-05) |
