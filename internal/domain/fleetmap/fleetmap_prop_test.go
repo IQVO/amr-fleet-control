@@ -173,7 +173,10 @@ type reserveHarness struct {
 	areas        map[string]pbtArea
 	allNodes     []string
 	allEdges     []string
-	forced       bool // Occupy or a closing ZONE admitted past the limit (documented): the limit no longer binds
+	forced       bool            // Occupy or a closing ZONE admitted past the limit (documented): the limit no longer binds
+	reported     map[string]bool // the model's deadlock keys already reported (fleetmap_model_prop_test.go)
+	ids          int             // the deadlock ids minted so far
+	lastCauses   []error         // why the last Reserve was refused (coverage labels)
 }
 
 func newReserveHarness(t *rapid.T) *reserveHarness {
@@ -184,7 +187,7 @@ func newReserveHarness(t *rapid.T) *reserveHarness {
 		t.Fatal(err)
 	}
 	h := &reserveHarness{f: fleetmap.NewFleetMap(m), nodes: map[string]string{}, edges: map[string]string{}, waits: map[string]fleetmap.Wait{},
-		closing: map[string]map[string]bool{}, areas: map[string]pbtArea{
+		closing: map[string]map[string]bool{}, reported: map[string]bool{}, areas: map[string]pbtArea{
 			"ZONE": {nodes: []string{"B", "C"}, edges: []string{"B-C"}, max: 1},
 			"LANE": {nodes: []string{"E", "F"}, edges: []string{"E-F"}},
 		}}
@@ -281,6 +284,7 @@ func (h *reserveHarness) reserve(t *rapid.T) {
 	robot, nodes, edges := h.robot(t), h.draw(t, "nodes", h.allNodes), h.draw(t, "edges", h.allEdges)
 	before := h.f.State()
 	causes := h.causes(robot, nodes, edges)
+	h.lastCauses = causes
 	err := h.f.Reserve(robot, nodes, edges)
 	if len(causes) == 0 {
 		if err != nil {
@@ -443,14 +447,8 @@ func (h *reserveHarness) checkAreas(t *rapid.T) {
 }
 
 // TestFleetMapReservationsMatchTheModelProp: random Reserve / Retain / ReleaseRobot / Occupy / wait /
-// closing commands (valid and invalid arguments) keep the aggregate equal to a two-map reference
-// model; a refused Reserve changes nothing (all or none) and fails with the cause the model names.
-func TestFleetMapReservationsMatchTheModelProp(t *testing.T) {
-	rapid.Check(t, func(rt *rapid.T) {
-		h := newReserveHarness(rt)
-		rt.Repeat(map[string]func(*rapid.T){
-			"reserve": h.reserve, "retain": h.retain, "release": h.release, "setWait": h.setWait, "clearWait": h.clearWait,
-			"setClosing": h.setClosing, "setOpen": h.setOpen, "occupy": h.occupy, "": h.check,
-		})
-	})
-}
+// closing / deadlock-detection commands (valid and invalid arguments) keep the aggregate equal to a
+// two-map reference model; a refused Reserve changes nothing (all or none) and fails with the cause the
+// model names; DeadlockDetected is raised once per new cycle of waits with the model's robots, nodes and
+// id; the admission answers (Refused, HoldsAny, Held, Closing) match the model.
+func TestFleetMapReservationsMatchTheModelProp(t *testing.T) { runFleetMapModel(t, nil) }
