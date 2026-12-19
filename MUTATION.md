@@ -26,6 +26,24 @@ The closure package's rules were written as if-chains from the start, so no rewr
 Aggregate (`make mutation-full`): 265 killed, 1 lived, 0 not covered, 1 timed out, efficacy 99.62%, mutator coverage
 100.00%.
 
+Re-measured 2026-12-19 for wave 2 (the model-based tests of every aggregate; same tool and settings, cold test cache,
+per package with the RSS watchdog), before = origin/develop at `9316f99`, after = the wave-2 branch:
+
+| Package | Class | Before (killed / lived / not covered, efficacy, coverage) | After |
+|---|---|---|---|
+| capacity | B | 8 / 0 / 0, 100.00%, 100.00% | 8 / 0 / 0, 100.00%, 100.00% |
+| closure | A | 21 / 0 / 0, 100.00%, 100.00% | 21 / 0 / 0, 100.00%, 100.00% |
+| dispatch | B | 40 / 0 / 0, 100.00%, 100.00% | 40 / 0 / 0, 100.00%, 100.00% |
+| fleetmap | A | 88 / 0 / 0, 100.00%, 100.00% | 88 / 0 / 0, 100.00%, 100.00% |
+| mission | A | 115 / 1 / 0, 99.14%, 100.00% | 115 / 1 / 0, 99.14%, 100.00% |
+| robot | A | 48 / 0 / 0, 100.00%, 100.00% | 48 / 0 / 0, 100.00%, 100.00% |
+
+The scores were already at the gate, so wave 2 adds no gremlins kill; what it adds is the 30 hand mutants of PBT.md
+("Model-based coverage"), which gremlins v0.6 cannot generate (plain-boolean guards, removed statements, swapped fields, the
+application wiring). The `mutation-fast` job and `make mutation` already loop over every domain package, so all four class-A
+packages (closure, fleetmap, mission, robot) and both class-B ones are mutated on every PR; no package is left out. The one
+living mutant is the equivalent `fits` boundary below; the fleetmap `route.go:35` runaway was killed by the watchdog in both runs.
+
 Before Task 22 (feature branch at `ce33ac7`, gate dormant at 0/0): fleetmap 82.19% / 97.33%, robot 95.65% / 95.83%,
 mission 88.03% / 96.69%, capacity 100% / 87.50%, dispatch 75.76% / 80.49%; aggregate 239 killed, 37 lived, 17 not
 covered.
