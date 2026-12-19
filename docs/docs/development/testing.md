@@ -28,6 +28,18 @@ never reads a database URL from the environment (`TestPostgresIntegrationTestsUs
 | End to end | `cmd/api/e2e_emulator_integration_test.go`: Postgres, Kafka, Mosquitto and the REAL emulator robots (`EQUIPMENT_EMULATOR_IMAGE`, default `equipment-emulator:e2e`, built from equipment-emulator `v0.1.0` / `b58201e`): a station-to-port leg, a `PICK_FAILED` `LOAD_NOT_AVAILABLE` from an empty output port, a pick from an output port after seed + `RETRIEVE`, a blocked robot failing `ROBOT_BLOCKED`, charging below the threshold, a disconnected robot leaving the online count | `make integration` |
 | Chart | `charts/amr-fleet-control/tests/render_test.sh` (the api env equals what `cmd/api` and the telemetry adapter read; the mcp/a2a env exact, both DSNs from the Secret, no Kafka or MQTT; one replica, `Recreate`, grace >= 30 s; probes; the default map is `config/map.example.yaml`; a render over a byte copy of warehouse-infra's `_platform.yaml`; every refusal), `test_service_selectors.py` (each Service selects one component), `test_kong_config.py` (routes, rewrites, plugins, no auth plugin, CORS headers and origin) | `bash charts/amr-fleet-control/tests/render_test.sh`, `python3 charts/amr-fleet-control/tests/test_*.py` (CI `chart-tests`) |
 
+## Model-based tests
+
+`PBT.md` (section "Model-based coverage") lists the class of every domain package and its property tests, following the
+fleet rule `.claude/rules/fleet/property-and-fuzz-testing.md`. Every class-A aggregate and the application service has a
+model-based rapid test that runs random command sequences against an independent model and checks every return, error,
+event and invariant, with a `...PropCoverage` twin that fails when an action never ran: `TestMissionModelProp`,
+`TestFleetMapReservationsMatchTheModelProp`, `TestRobotModelProp`, `TestAreaClosureModelProp` and `TestServiceModelProp`
+(`internal/adapters/inbound/http`). `make prop` runs every property test at 1000 checks per property (only the packages
+that import rapid). These tests are what the per-PR mutation job measures: `make mutation` and CI's `mutation-fast` run
+gremlins once per package of the Makefile's `MUTATION_FAST_PKG` (`./internal/domain/*/`, so every domain package), and
+`MUTATION.md` records the per-package numbers.
+
 ## Mutation testing
 
 `.gremlins.yaml` gates at efficacy 99 and mutant coverage 99, written as plain numbers (gremlins v0.6.0 reads a
@@ -44,6 +56,7 @@ test cache):
 | `mission` | 115 | 1 | 0 | 99.14% | 100.00% |
 | `capacity` | 8 | 0 | 0 | 100.00% | 100.00% |
 | `dispatch` | 39 | 0 | 0 | 100.00% | 100.00% |
+| `closure` (measured 2026-12-05) | 21 | 0 | 0 | 100.00% | 100.00% |
 | `./internal/domain` (aggregate) | 265 | 1 | 0 | 99.62% | 100.00% |
 
 The one living mutant is equivalent (`mission.go` `fits`, `dr > pick` to `dr >= pick`: a pick and a drop never
