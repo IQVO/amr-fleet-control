@@ -135,3 +135,5 @@ and the map connectivity check.
   the model pins the current behaviour.
 - Admission order (`admission.go`): a closing area admits its listed insiders regardless of `MaxRobots`, and `Occupy` bypasses admission by
   design; the model test therefore only asserts the robot limit while neither has happened.
+
+- cloudevents.Decode tolerates member order and numbers beyond float64 inside `data` (harness-template decision 0003): the SDK failed the envelope, dropped the members after `data` or cut `data` short, so a valid event was rejected as not-a-CloudEvent. `cloudevents_order_test.go` pins it.
