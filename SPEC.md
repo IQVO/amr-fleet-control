@@ -37,7 +37,7 @@ plan, decision D1). No node, edge, order, base or horizon reaches the WES.
 | --- | --- | --- |
 | `cmd/api` | `:8080` | REST (relationship 4), the ONE MQTT fleet link (one worker for every robot message and the 1 s tick, one ordered sender), the transactional-outbox relay, the hourly idempotency purge, `/healthz` and `/readyz` (Postgres, Kafka, MQTT) |
 | `cmd/mcp` | `:8090` | read-only MCP (Streamable HTTP, stateless): tools `get_fleet`, `list_open_legs`, `get_leg`, `get_robot`, `get_area_closure`, `list_area_closures`, resource `warehouse://amr-fleet-control/fleets/{fleetId}`, prompt `review_leg` |
-| `cmd/a2a` | `:8093` | read-only A2A agent (JSON-RPC): the same six skills, the card at `/.well-known/agent-card.json` |
+| `cmd/a2a` | `:8093` | read-only A2A agent (JSON-RPC): two goal-shaped skills (`read_fleet_state`, `read_area_closures`; ADR 0009), the card at `/.well-known/agent-card.json` |
 
 All three run on real infrastructure only (no in-memory runtime, `runtime_no_memory_fitness_test.go`). `cmd/api`
 needs `DATABASE_URL`, `KAFKA_BROKERS`, `MQTT_URL` and `AMR_MAP_FILE`; `cmd/mcp` and `cmd/a2a` need `DATABASE_URL`

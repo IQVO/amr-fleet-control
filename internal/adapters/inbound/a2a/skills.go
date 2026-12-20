@@ -15,16 +15,11 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/IQVO/amr-fleet-control/internal/application/usecases"
-	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
 )
 
 const (
-	tracerName        = "github.com/IQVO/amr-fleet-control/internal/adapters/inbound/a2a"
-	contentTypeJSON   = "application/json"
-	skillGetFleet     = "get_fleet"
-	skillListOpenLegs = "list_open_legs"
-	skillGetLeg       = "get_leg"
-	skillGetRobot     = "get_robot"
+	tracerName      = "github.com/IQVO/amr-fleet-control/internal/adapters/inbound/a2a"
+	contentTypeJSON = "application/json"
 )
 
 type skillRequest struct {
@@ -37,7 +32,21 @@ type args struct {
 	LegID        string `json:"legId,omitempty"`
 	Manufacturer string `json:"manufacturer,omitempty"`
 	SerialNumber string `json:"serialNumber,omitempty"`
-	ClosureID    string `json:"closureId,omitempty"`
+	View         string `json:"view,omitempty"`
+}
+
+// closureArgs are the arguments of read_area_closures; ClosureID nil means "list them all".
+type closureArgs struct {
+	FleetID   string  `json:"fleetId"`
+	ClosureID *string `json:"closureId,omitempty"`
+}
+
+// decodeArgs decodes the skill's own arguments strictly: unknown or case-folded keys are invalid-argument.
+func decodeArgs(raw json.RawMessage, dst any) *problem {
+	if err := decodeStrict(raw, dst); err != nil { // carry (plan 04 Task 21 lesson): EOF + exact keys
+		return problemInvalidArgument(fmt.Sprintf("arguments: %v", err))
+	}
+	return nil
 }
 
 func answer(ctx context.Context, deps Deps, ec *a2asrv.ExecutorContext) a2a.Event {
@@ -69,38 +78,24 @@ func run(ctx context.Context, d Deps, req skillRequest) (map[string]any, string,
 	if !offered(req.Skill) {
 		return nil, "", problemUnknownSkill(req.Skill)
 	}
-	var a args
-	if err := decodeStrict(req.Arguments, &a); err != nil { // carry (plan 04 Task 21 lesson): EOF + exact keys
-		return nil, "", problemInvalidArgument(fmt.Sprintf("arguments: %v", err))
+	if req.Skill == skillFleetState {
+		var a args
+		if p := decodeArgs(req.Arguments, &a); p != nil {
+			return nil, "", p
+		}
+		if a.FleetID == "" {
+			return nil, "", problemInvalidArgument("fleetId is required")
+		}
+		return runFleetState(ctx, d, a)
+	}
+	var a closureArgs
+	if p := decodeArgs(req.Arguments, &a); p != nil {
+		return nil, "", p
 	}
 	if a.FleetID == "" {
 		return nil, "", problemInvalidArgument("fleetId is required")
 	}
-	switch req.Skill {
-	case skillGetFleet:
-		v, err := d.Reads.Fleet(ctx, a.FleetID)
-		if err != nil {
-			return nil, "", problemFromUseCase(ctx, err)
-		}
-		return map[string]any{"fleet": fleetDTO(v)}, fmt.Sprintf("Fleet %s on map %s version %s: %d robots, %d available, %d legs queued.",
-			v.FleetID, v.MapID, v.MapVersion, v.Capacity.RobotsTotal, v.Capacity.RobotsAvailable, v.Capacity.LegsQueued), nil
-	case skillListOpenLegs:
-		ls, err := d.Reads.OpenLegs(ctx, a.FleetID)
-		if err != nil {
-			return nil, "", problemFromUseCase(ctx, err)
-		}
-		out := make([]map[string]any, 0, len(ls))
-		for _, l := range ls {
-			out = append(out, legDTO(l))
-		}
-		return map[string]any{"legs": out}, fmt.Sprintf("%d open legs.", len(out)), nil
-	case skillGetLeg:
-		return getLeg(ctx, d, a)
-	case skillGetRobot:
-		return getRobot(ctx, d, a)
-	default:
-		return runClosure(ctx, d, req.Skill, a)
-	}
+	return runClosure(ctx, d, req.Skill, a)
 }
 
 // skillUnknown labels the span of a skill id the card does not offer.
@@ -119,34 +114,7 @@ func spanSkill(id string) string {
 
 // offered reports whether the card lists skill id.
 func offered(id string) bool {
-	switch id {
-	case skillGetFleet, skillListOpenLegs, skillGetLeg, skillGetRobot, skillGetAreaClosure, skillListAreaClosures:
-		return true
-	default:
-		return false
-	}
-}
-
-func getLeg(ctx context.Context, d Deps, a args) (map[string]any, string, *problem) {
-	if a.LegID == "" {
-		return nil, "", problemInvalidArgument("legId is required")
-	}
-	v, err := d.Reads.Leg(ctx, a.FleetID, a.LegID)
-	if err != nil {
-		return nil, "", problemFromUseCase(ctx, err)
-	}
-	return map[string]any{"leg": legDTO(v)}, fmt.Sprintf("Leg %s (%s, %s to %s) is %s.", v.LegID, v.ContainerID, v.From, v.To, v.Status), nil
-}
-
-func getRobot(ctx context.Context, d Deps, a args) (map[string]any, string, *problem) {
-	if a.Manufacturer == "" || a.SerialNumber == "" {
-		return nil, "", problemInvalidArgument("manufacturer and serialNumber are required")
-	}
-	v, err := d.Reads.Robot(ctx, a.FleetID, robot.ID{Manufacturer: a.Manufacturer, SerialNumber: a.SerialNumber})
-	if err != nil {
-		return nil, "", problemFromUseCase(ctx, err)
-	}
-	return map[string]any{"robot": robotDTO(v)}, fmt.Sprintf("Robot %s is %s at %.0f%%.", v.ID.Key(), v.State, v.Battery), nil
+	return id == skillFleetState || id == skillAreaClosures
 }
 
 func parse(ec *a2asrv.ExecutorContext) (skillRequest, *problem) {
