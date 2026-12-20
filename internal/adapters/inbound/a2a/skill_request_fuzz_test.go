@@ -3,6 +3,7 @@ package a2a
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/a2aproject/a2a-go/v2/a2a"
@@ -58,10 +59,11 @@ func fzProblem(t *testing.T, env map[string]any) string {
 // with a well-formed envelope (a problem with a slug and a 4xx/5xx status, or data); never a panic,
 // never an error event.
 func FuzzSkillRequestText(f *testing.F) {
-	for _, s := range []string{``, `{}`, `null`, `[`, `{"skill":"get_fleet"}`, `{"skill":"get_fleet","arguments":{"fleetId":"AMR1"}}`,
-		`{"skill":"get_leg","arguments":{"fleetId":"AMR1","legId":"leg-1"}}`, `{"skill":"get_robot","arguments":{"fleetId":"AMR1","manufacturer":"EMU"}}`,
-		`{"skill":"request_leg","arguments":{}}`, `{"skill":"get_fleet","arguments":{"FleetID":"AMR1"}}`, `{"skill":"list_open_legs","arguments":[1]}`,
-		`{"skill":"get_area_closure","arguments":{"fleetId":"AMR1","closureId":"cl-1"}}`} {
+	for _, s := range []string{``, `{}`, `null`, `[`, `{"skill":"read_fleet_state"}`, `{"skill":"read_fleet_state","arguments":{"fleetId":"AMR1","view":"fleet"}}`,
+		`{"skill":"read_fleet_state","arguments":{"fleetId":"AMR1"}}`, `{"skill":"read_fleet_state","arguments":{"fleetId":"AMR1","view":"nope"}}`,
+		`{"skill":"read_fleet_state","arguments":{"fleetId":"AMR1","view":"leg","legId":"leg-1"}}`, `{"skill":"read_fleet_state","arguments":{"fleetId":"AMR1","view":"robot","manufacturer":"EMU"}}`,
+		`{"skill":"request_leg","arguments":{}}`, `{"skill":"read_fleet_state","arguments":{"FleetID":"AMR1"}}`, `{"skill":"read_fleet_state","arguments":[1]}`,
+		`{"skill":"read_area_closures","arguments":{"fleetId":"AMR1","closureId":"cl-1"}}`, `{"skill":"read_area_closures","arguments":{"fleetId":"AMR1","closureId":null}}`} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, text string) {
@@ -72,15 +74,20 @@ func FuzzSkillRequestText(f *testing.F) {
 // FuzzSkillRequestFields: an id the card does not offer is unknown-skill whatever the arguments; an
 // offered skill without a fleetId is invalid-argument; the answer's skill echoes the request.
 func FuzzSkillRequestFields(f *testing.F) {
-	f.Add("get_fleet", "AMR1", "leg-1", "EMU", "R1")
-	f.Add("request_leg", "", "", "", "")
-	f.Add("get_robot", "AMR1", "", "", "")
-	f.Fuzz(func(t *testing.T, skill, fleetID, legID, manufacturer, serial string) {
+	f.Add("read_fleet_state", "AMR1", "fleet", "leg-1", "EMU", "R1")
+	f.Add("read_fleet_state", "AMR1", "bogus", "", "", "")
+	f.Add("read_area_closures", "AMR1", "", "", "", "")
+	f.Add("request_leg", "", "", "", "", "")
+	f.Add("get_robot", "AMR1", "robot", "", "", "")
+	f.Fuzz(func(t *testing.T, skill, fleetID, view, legID, manufacturer, serial string) {
 		if skill == "" {
 			t.Skip("an absent skill is malformed-skill-request, covered by FuzzSkillRequestText")
 		}
-		req := map[string]any{"skill": skill, "arguments": map[string]any{"fleetId": fleetID, "legId": legID,
-			"manufacturer": manufacturer, "serialNumber": serial}}
+		fields := map[string]any{"fleetId": fleetID}
+		if skill == skillFleetState {
+			fields["view"], fields["legId"], fields["manufacturer"], fields["serialNumber"] = view, legID, manufacturer, serial
+		}
+		req := map[string]any{"skill": skill, "arguments": fields}
 		env := fzAsk(t, a2a.NewDataPart(req))
 		code := fzProblem(t, env)
 		if !offered(skill) && code != "unknown-skill" {
@@ -88,6 +95,9 @@ func FuzzSkillRequestFields(f *testing.F) {
 		}
 		if offered(skill) && fleetID == "" && code != "invalid-argument" {
 			t.Fatalf("skill %q without a fleetId answered %q, want invalid-argument", skill, code)
+		}
+		if skill == skillFleetState && fleetID != "" && !slices.Contains(fleetViews, view) && code != "invalid-argument" {
+			t.Fatalf("view %q answered %q, want invalid-argument", view, code)
 		}
 		if offered(skill) && code == "unknown-skill" {
 			t.Fatalf("an offered skill %q answered unknown-skill", skill)

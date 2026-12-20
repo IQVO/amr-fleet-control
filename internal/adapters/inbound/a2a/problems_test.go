@@ -61,9 +61,9 @@ func TestAdapterProblemsCarryTheirTypeAsTheCode(t *testing.T) {
 func TestNotFoundAnswersNameTheSlugAndNoDescriptionClaimsFinality(t *testing.T) {
 	client := agent(t, fakeReads{})
 	for code, req := range map[string]map[string]any{
-		"fleet-not-found": {"skill": "get_fleet", "arguments": map[string]any{"fleetId": "AMR9"}},
-		"leg-not-found":   {"skill": "get_leg", "arguments": map[string]any{"fleetId": "AMR1", "legId": "leg-9"}},
-		"robot-not-found": {"skill": "get_robot", "arguments": map[string]any{"fleetId": "AMR1", "manufacturer": "EMU", "serialNumber": "R9"}},
+		"fleet-not-found": {"skill": "read_fleet_state", "arguments": map[string]any{"fleetId": "AMR9", "view": "fleet"}},
+		"leg-not-found":   {"skill": "read_fleet_state", "arguments": map[string]any{"fleetId": "AMR1", "view": "leg", "legId": "leg-9"}},
+		"robot-not-found": {"skill": "read_fleet_state", "arguments": map[string]any{"fleetId": "AMR1", "view": "robot", "manufacturer": "EMU", "serialNumber": "R9"}},
 	} {
 		env, _ := send(t, client, a2a.NewDataPart(req))
 		p, _ := env["problem"].(map[string]any)

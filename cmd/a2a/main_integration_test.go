@@ -205,7 +205,7 @@ func servedCard(t *testing.T, base string) *a2a.AgentCard {
 func exerciseEverySkill(t *testing.T, base string) {
 	t.Helper()
 	card := servedCard(t, base)
-	if len(card.SupportedInterfaces) != 1 || card.SupportedInterfaces[0].URL != base+"/a2a" || len(card.Skills) != 6 {
+	if len(card.SupportedInterfaces) != 1 || card.SupportedInterfaces[0].URL != base+"/a2a" || len(card.Skills) != 2 {
 		t.Fatalf("served card = %+v", card)
 	}
 	client, err := a2aclient.NewFromCard(context.Background(), card)
@@ -246,23 +246,33 @@ func data(t *testing.T, env map[string]any, key string) map[string]any {
 	return v
 }
 
+// askFleet sends one read_fleet_state request: args plus the view that selects the read.
+func askFleet(t *testing.T, client *a2aclient.Client, view string, args map[string]any) map[string]any {
+	t.Helper()
+	withView := map[string]any{"view": view}
+	for k, v := range args {
+		withView[k] = v
+	}
+	return askSkill(t, client, "read_fleet_state", withView)
+}
+
 func assertTheSkills(t *testing.T, client *a2aclient.Client) {
 	t.Helper()
-	if f := data(t, askSkill(t, client, "get_fleet", map[string]any{"fleetId": "AMR1"}), "fleet"); f["mapVersion"] != "2026-11-22.1" ||
+	if f := data(t, askFleet(t, client, "fleet", map[string]any{"fleetId": "AMR1"}), "fleet"); f["mapVersion"] != "2026-11-22.1" ||
 		len(f["robots"].([]any)) != 1 {
-		t.Fatalf("get_fleet = %v", f)
+		t.Fatalf("view fleet = %v", f)
 	}
-	env := askSkill(t, client, "list_open_legs", map[string]any{"fleetId": "AMR1"})
+	env := askFleet(t, client, "open_legs", map[string]any{"fleetId": "AMR1"})
 	if d, _ := env["data"].(map[string]any); len(d["legs"].([]any)) != 1 {
-		t.Fatalf("list_open_legs = %v", env)
+		t.Fatalf("view open_legs = %v", env)
 	}
-	if l := data(t, askSkill(t, client, "get_leg", map[string]any{"fleetId": "AMR1", "legId": "leg-1"}), "leg"); l["status"] != "QUEUED" ||
+	if l := data(t, askFleet(t, client, "leg", map[string]any{"fleetId": "AMR1", "legId": "leg-1"}), "leg"); l["status"] != "QUEUED" ||
 		l["containerId"] != "C1" {
-		t.Fatalf("get_leg = %v", l)
+		t.Fatalf("view leg = %v", l)
 	}
-	if r := data(t, askSkill(t, client, "get_robot", map[string]any{"fleetId": "AMR1", "manufacturer": "EMU", "serialNumber": "R1"}),
+	if r := data(t, askFleet(t, client, "robot", map[string]any{"fleetId": "AMR1", "manufacturer": "EMU", "serialNumber": "R1"}),
 		"robot"); r["connection"] != "ONLINE" || r["nodeId"] != "P1" {
-		t.Fatalf("get_robot = %v", r)
+		t.Fatalf("view robot = %v", r)
 	}
 }
 
@@ -273,11 +283,14 @@ func assertTheProblems(t *testing.T, client *a2aclient.Client) {
 		args  map[string]any
 		code  string
 	}{
-		{"get_leg", map[string]any{"fleetId": "AMR1", "legId": "leg-9"}, "leg-not-found"},
-		{"get_robot", map[string]any{"fleetId": "AMR1", "manufacturer": "EMU", "serialNumber": "R9"}, "robot-not-found"},
-		{"get_fleet", map[string]any{"fleetId": "AMR9"}, "fleet-not-found"},
-		{"list_open_legs", map[string]any{"fleetId": "AMR9"}, "fleet-not-found"},
-		{"get_robot", map[string]any{"fleetId": "AMR1"}, "invalid-argument"},
+		{"read_fleet_state", map[string]any{"fleetId": "AMR1", "view": "leg", "legId": "leg-9"}, "leg-not-found"},
+		{"read_fleet_state", map[string]any{"fleetId": "AMR1", "view": "robot", "manufacturer": "EMU", "serialNumber": "R9"}, "robot-not-found"},
+		{"read_fleet_state", map[string]any{"fleetId": "AMR9", "view": "fleet"}, "fleet-not-found"},
+		{"read_fleet_state", map[string]any{"fleetId": "AMR9", "view": "open_legs"}, "fleet-not-found"},
+		{"read_fleet_state", map[string]any{"fleetId": "AMR1", "view": "robot"}, "invalid-argument"},
+		{"read_fleet_state", map[string]any{"fleetId": "AMR1"}, "invalid-argument"},
+		{"read_fleet_state", map[string]any{"fleetId": "AMR1", "view": "everything"}, "invalid-argument"},
+		{"get_fleet", map[string]any{"fleetId": "AMR1"}, "unknown-skill"},
 		{"request_leg", map[string]any{"fleetId": "AMR1"}, "unknown-skill"},
 	} {
 		p, _ := askSkill(t, client, c.skill, c.args)["problem"].(map[string]any)
@@ -306,7 +319,7 @@ areas:
   - {id: AISLE, kind: SHARED, nodes: [A]}
 `
 
-// get_fleet lists the map's areas with the robots inside them from the REAL fleet row, through the
+// read_fleet_state (view fleet) lists the map's areas with the robots inside them from the REAL fleet row, through the
 // read-only pool, and the binary still writes nothing.
 func TestTheA2ABinaryListsTheAreasFromTheFleetRowAndWritesNothing(t *testing.T) {
 	url := pgtest.URL(t)
@@ -328,7 +341,7 @@ func TestTheA2ABinaryListsTheAreasFromTheFleetRowAndWritesNothing(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := data(t, askSkill(t, client, "get_fleet", map[string]any{"fleetId": "AMR1"}), "fleet")
+	f := data(t, askFleet(t, client, "fleet", map[string]any{"fleetId": "AMR1"}), "fleet")
 	assertTheAreas(t, f["areas"].([]any))
 	if after := fingerprints(t, url); !maps(before, after) {
 		t.Fatalf("the A2A binary changed the database:\nbefore %v\nafter  %v", before, after)
@@ -344,7 +357,7 @@ func TestTheA2ABinaryListsTheAreasFromTheFleetRowAndWritesNothing(t *testing.T) 
 	}
 }
 
-// assertTheAreas pins get_fleet's areas over the areas map and the seeded row: AISLE (shared, no
+// assertTheAreas pins the fleet view's areas over the areas map and the seeded row: AISLE (shared, no
 // limit, nobody inside) then DOCK (robot-only, 0.5 m/s, 2 robots, EMU/R1 inside through P1).
 func assertTheAreas(t *testing.T, areas []any) {
 	t.Helper()

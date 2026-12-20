@@ -2,7 +2,7 @@
 id: tools
 title: MCP tools and A2A skills
 sidebar_label: MCP and A2A
-description: "The read-only MCP server (six tools, one resource, one prompt) and the A2A agent (six skills, the Agent Card), authority L1, with example calls."
+description: "The read-only MCP server (six tools, one resource, one prompt) and the A2A agent (two skills, the Agent Card), authority L1, with example calls."
 ---
 
 # MCP tools and A2A skills
@@ -72,12 +72,13 @@ requirements, provider `IQVO`. Every skill is tagged `authority:L1`.
 
 | Skill | Arguments | `data` of the answer |
 | --- | --- | --- |
-| `get_fleet` | `fleetId` | `{"fleet": ...}` (the MCP `get_fleet` keys; each robot always carries `nodeId` and `missionId`, never a factsheet) |
-| `list_open_legs` | `fleetId` | `{"legs": [...]}` |
-| `get_leg` | `fleetId`, `legId` | `{"leg": ...}` (the MCP `get_leg` keys; `reason` and `robotError` always present) |
-| `get_robot` | `fleetId`, `manufacturer`, `serialNumber` | `{"robot": ...}` (the MCP `get_robot` keys without the factsheet) |
-| `get_area_closure` | `fleetId`, `closureId` | `{"closure": ...}` (the MCP `get_area_closure` keys) |
-| `list_area_closures` | `fleetId` | `{"closures": [...]}` |
+| `read_fleet_state` | `fleetId`, `view` (both required; `view` is `fleet`, `robot`, `leg` or `open_legs`); `view=robot` also `manufacturer`, `serialNumber`; `view=leg` also `legId` | `fleet`: `{"fleet": ...}` (the MCP `get_fleet` keys; each robot always carries `nodeId` and `missionId`, never a factsheet). `robot`: `{"robot": ...}` (the MCP `get_robot` keys without the factsheet). `leg`: `{"leg": ...}` (the MCP `get_leg` keys; `reason` and `robotError` always present). `open_legs`: `{"legs": [...]}` |
+| `read_area_closures` | `fleetId`; `closureId` optional | with `closureId`: `{"closure": ...}` (the MCP `get_area_closure` keys); without: `{"closures": [...]}` (the MCP `list_area_closures` keys) |
+
+Two goal-shaped skills, not one per endpoint (fleet rule; [ADR 0009](/docs/adr/0009-two-goal-shaped-a2a-skills)); the MCP
+server keeps its six tools. A missing or unknown `view`, an argument the skill does not take and an empty `closureId`
+are `invalid-argument`. The skill ids before ADR 0009 (`get_fleet`, `list_open_legs`, `get_leg`, `get_robot`,
+`get_area_closure`, `list_area_closures`) answer `unknown-skill`.
 
 A request is a `message/send` whose FIRST part is a data part (or a text part holding the same JSON):
 `{"skill": "<id>", "arguments": {...}}`, decoded strictly (unknown keys, a trailing document and case-folded keys
@@ -87,7 +88,7 @@ envelope `{"skill", "data"}` or `{"skill", "problem"}` and a text part with a on
 Example request part:
 
 ```json
-{"skill": "get_leg", "arguments": {"fleetId": "AMR1", "legId": "leg-0f3a91"}}
+{"skill": "read_fleet_state", "arguments": {"fleetId": "AMR1", "view": "leg", "legId": "leg-0f3a91"}}
 ```
 
 A domain problem travels inside the envelope, never as a JSON-RPC error:

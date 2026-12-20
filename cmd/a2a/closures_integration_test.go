@@ -90,21 +90,21 @@ func assertTheClosureSkills(t *testing.T, client *a2aclient.Client) {
 		"stalled": false, "robotsInside": []any{}}
 	dock := map[string]any{"closureId": "cl-dock", "areaId": "DOCK", "status": "CLEARING", "reason": "maintenance", "requestedAt": t0, "clearedAt": nil,
 		"stalled": false, "robotsInside": []any{"EMU/R1"}}
-	list := askSkill(t, client, "list_area_closures", map[string]any{"fleetId": "AMR1"})
+	list := askSkill(t, client, "read_area_closures", map[string]any{"fleetId": "AMR1"})
 	if d, _ := list["data"].(map[string]any); !reflect.DeepEqual(d, map[string]any{"closures": []any{aisle, dock}}) {
-		t.Fatalf("list_area_closures = %v", list)
+		t.Fatalf("read_area_closures (list) = %v", list)
 	}
-	if got := data(t, askSkill(t, client, "get_area_closure", map[string]any{"fleetId": "AMR1", "closureId": "cl-dock"}), "closure"); !reflect.DeepEqual(got, dock) {
-		t.Fatalf("get_area_closure cl-dock = %v", got)
+	if got := data(t, askSkill(t, client, "read_area_closures", map[string]any{"fleetId": "AMR1", "closureId": "cl-dock"}), "closure"); !reflect.DeepEqual(got, dock) {
+		t.Fatalf("read_area_closures cl-dock = %v", got)
 	}
-	if got := data(t, askSkill(t, client, "get_area_closure", map[string]any{"fleetId": "AMR1", "closureId": "cl-aisle"}), "closure"); !reflect.DeepEqual(got, aisle) {
-		t.Fatalf("get_area_closure cl-aisle = %v", got)
+	if got := data(t, askSkill(t, client, "read_area_closures", map[string]any{"fleetId": "AMR1", "closureId": "cl-aisle"}), "closure"); !reflect.DeepEqual(got, aisle) {
+		t.Fatalf("read_area_closures cl-aisle = %v", got)
 	}
-	p, _ := askSkill(t, client, "get_area_closure", map[string]any{"fleetId": "AMR1", "closureId": "nope"})["problem"].(map[string]any)
+	p, _ := askSkill(t, client, "read_area_closures", map[string]any{"fleetId": "AMR1", "closureId": "nope"})["problem"].(map[string]any)
 	if p["code"] != "closure-not-found" || p["detail"] != "closure not found: nope" {
 		t.Fatalf("an unknown closure = %v", p)
 	}
-	areas := data(t, askSkill(t, client, "get_fleet", map[string]any{"fleetId": "AMR1"}), "fleet")["areas"].([]any)
+	areas := data(t, askFleet(t, client, "fleet", map[string]any{"fleetId": "AMR1"}), "fleet")["areas"].([]any)
 	if _, has := areas[0].(map[string]any)["closure"]; has {
 		t.Fatalf("AISLE is open and carries no closure: %v", areas[0])
 	}

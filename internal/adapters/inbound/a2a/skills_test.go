@@ -92,25 +92,25 @@ func ask(t *testing.T, payload string) map[string]any {
 }
 
 func TestSkillsAnswerInTheEnvelope(t *testing.T) {
-	got := ask(t, `{"skill":"get_leg","arguments":{"fleetId":"AMR1","legId":"leg-1"}}`)
+	got := ask(t, `{"skill":"read_fleet_state","arguments":{"fleetId":"AMR1","view":"leg","legId":"leg-1"}}`)
 	leg := got["data"].(map[string]any)["leg"].(map[string]any)
-	if got["skill"] != "get_leg" || leg["status"] != "ASSIGNED" || leg["robot"] != "EMU/R1" {
-		t.Fatalf("get_leg = %v", got)
+	if got["skill"] != "read_fleet_state" || leg["status"] != "ASSIGNED" || leg["robot"] != "EMU/R1" {
+		t.Fatalf("view leg = %v", got)
 	}
-	f := ask(t, `{"skill":"get_fleet","arguments":{"fleetId":"AMR1"}}`)
+	f := ask(t, `{"skill":"read_fleet_state","arguments":{"fleetId":"AMR1","view":"fleet"}}`)
 	fleet := f["data"].(map[string]any)["fleet"].(map[string]any)
 	if fleet["mapVersion"] != "v1" {
-		t.Fatalf("get_fleet = %v", f)
+		t.Fatalf("view fleet = %v", f)
 	}
 	checkFleetAreas(t, fleet["areas"].([]any))
 	for payload, want := range map[string]string{
-		`{"skill":"get_leg","arguments":{"fleetId":"AMR1","legId":"nope"}}`:                             "not-found",
-		`{"skill":"get_fleet","arguments":{"fleetId":"AMR9"}}`:                                          "not-found",
-		`{"skill":"get_robot","arguments":{"fleetId":"AMR1","manufacturer":"EMU","serialNumber":"R9"}}`: "not-found",
-		`{"skill":"get_robot","arguments":{"fleetId":"AMR1"}}`:                                          "invalid-argument",
-		`{"skill":"get_leg","arguments":{"fleetId":"AMR1","legId":"leg-1","x":1}}`:                      "invalid-argument",
-		`{"skill":"request_leg","arguments":{}}`:                                                        "unknown-skill",
-		`{"arguments":{}}`:                                                                              "malformed-skill-request",
+		`{"skill":"read_fleet_state","arguments":{"fleetId":"AMR1","view":"leg","legId":"nope"}}`:                             "not-found",
+		`{"skill":"read_fleet_state","arguments":{"fleetId":"AMR9","view":"fleet"}}`:                                          "not-found",
+		`{"skill":"read_fleet_state","arguments":{"fleetId":"AMR1","view":"robot","manufacturer":"EMU","serialNumber":"R9"}}`: "not-found",
+		`{"skill":"read_fleet_state","arguments":{"fleetId":"AMR1","view":"robot"}}`:                                          "invalid-argument",
+		`{"skill":"read_fleet_state","arguments":{"fleetId":"AMR1","view":"leg","legId":"leg-1","x":1}}`:                      "invalid-argument",
+		`{"skill":"request_leg","arguments":{}}`:                                                                              "unknown-skill",
+		`{"arguments":{}}`:                                                                                                    "malformed-skill-request",
 	} {
 		p, ok := ask(t, payload)["problem"].(map[string]any)
 		if !ok || p["type"] != want {
@@ -119,7 +119,7 @@ func TestSkillsAnswerInTheEnvelope(t *testing.T) {
 	}
 }
 
-// checkFleetAreas pins the get_fleet areas: by id, with their kind, their limits (null when none)
+// checkFleetAreas pins the fleet-view areas: by id, with their kind, their limits (null when none)
 // and the robots inside each as keys.
 func checkFleetAreas(t *testing.T, areas []any) {
 	t.Helper()
@@ -149,7 +149,8 @@ func TestTheCardIsReadOnlyAtL1(t *testing.T) {
 			t.Errorf("skill %s = %+v", s.ID, s)
 		}
 	}
-	if len(ids) != 6 || !ids["get_fleet"] || !ids["list_open_legs"] || !ids["get_leg"] || !ids["get_robot"] || !ids["get_area_closure"] || !ids["list_area_closures"] {
+	// fleet rule: at most two goal-shaped skills per context (ADR 0009), never one per endpoint.
+	if len(card.Skills) != 2 || len(ids) != 2 || !ids["read_fleet_state"] || !ids["read_area_closures"] {
 		t.Fatalf("skills = %v", ids)
 	}
 }

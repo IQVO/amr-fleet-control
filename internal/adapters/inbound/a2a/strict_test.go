@@ -15,14 +15,14 @@ func TestStrictDecodingRefusesTrailingDelimitersAndCaseFoldedKeys(t *testing.T) 
 		part *a2a.Part
 		want string
 	}{
-		"a trailing }":              {a2a.NewTextPart(`{"skill":"get_fleet","arguments":{"fleetId":"AMR1"}}}`), "malformed-skill-request"},
-		"a trailing ]":              {a2a.NewTextPart(`{"skill":"get_fleet","arguments":{"fleetId":"AMR1"}}]`), "malformed-skill-request"},
-		"a second document":         {a2a.NewTextPart(`{"skill":"get_fleet","arguments":{"fleetId":"AMR1"}} {}`), "malformed-skill-request"},
-		"the exact request":         {a2a.NewTextPart(`{"skill":"get_fleet","arguments":{"fleetId":"AMR1"}}`), ""},
-		"a case-folded argument":    {skill("get_fleet", map[string]any{"FleetID": "AMR1"}), "invalid-argument"},
-		"a case-folded leg id":      {skill("get_leg", map[string]any{"fleetId": "AMR1", "LegId": "leg-1"}), "invalid-argument"},
-		"a case-folded request key": {a2a.NewDataPart(map[string]any{"Skill": "get_fleet", "arguments": map[string]any{"fleetId": "AMR1"}}), "malformed-skill-request"},
-		"case-folded arguments key": {a2a.NewDataPart(map[string]any{"skill": "get_fleet", "Arguments": map[string]any{"fleetId": "AMR1"}}), "malformed-skill-request"},
+		"a trailing }":              {a2a.NewTextPart(`{"skill":"read_fleet_state","arguments":{"fleetId":"AMR1","view":"fleet"}}}`), "malformed-skill-request"},
+		"a trailing ]":              {a2a.NewTextPart(`{"skill":"read_fleet_state","arguments":{"fleetId":"AMR1","view":"fleet"}}]`), "malformed-skill-request"},
+		"a second document":         {a2a.NewTextPart(`{"skill":"read_fleet_state","arguments":{"fleetId":"AMR1","view":"fleet"}} {}`), "malformed-skill-request"},
+		"the exact request":         {a2a.NewTextPart(`{"skill":"read_fleet_state","arguments":{"fleetId":"AMR1","view":"fleet"}}`), ""},
+		"a case-folded argument":    {fleetState("fleet", map[string]any{"FleetID": "AMR1"}), "invalid-argument"},
+		"a case-folded leg id":      {fleetState("leg", map[string]any{"fleetId": "AMR1", "LegId": "leg-1"}), "invalid-argument"},
+		"a case-folded request key": {a2a.NewDataPart(map[string]any{"Skill": "read_fleet_state", "arguments": map[string]any{"fleetId": "AMR1", "view": "fleet"}}), "malformed-skill-request"},
+		"case-folded arguments key": {a2a.NewDataPart(map[string]any{"skill": "read_fleet_state", "Arguments": map[string]any{"fleetId": "AMR1", "view": "fleet"}}), "malformed-skill-request"},
 	} {
 		env, _ := send(t, client, c.part)
 		if c.want == "" {

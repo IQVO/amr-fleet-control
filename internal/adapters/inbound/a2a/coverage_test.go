@@ -70,35 +70,35 @@ func (brokenReads) Closures(context.Context, string) ([]usecases.ClosureView, er
 
 func TestEverySkillAnswersItsDataAndSummary(t *testing.T) {
 	client := agent(t, busyReads{})
-	env, text := send(t, client, skill("get_fleet", map[string]any{"fleetId": "AMR1"}))
+	env, text := send(t, client, fleetState("fleet", map[string]any{"fleetId": "AMR1"}))
 	f, _ := env["data"].(map[string]any)["fleet"].(map[string]any)
 	robots, _ := f["robots"].([]any)
 	if len(robots) != 1 || robots[0].(map[string]any)["robot"] != "EMU/R1" || text != "Fleet AMR1 on map S1 version v1: 1 robots, 0 available, 0 legs queued." {
-		t.Errorf("get_fleet = %v %q", f, text)
+		t.Errorf("view fleet = %v %q", f, text)
 	}
-	env, text = send(t, client, skill("list_open_legs", map[string]any{"fleetId": "AMR1"}))
+	env, text = send(t, client, fleetState("open_legs", map[string]any{"fleetId": "AMR1"}))
 	legs, _ := env["data"].(map[string]any)["legs"].([]any)
 	if len(legs) != 1 || legs[0].(map[string]any)["robot"] != "EMU/R1" || text != "1 open legs." {
-		t.Errorf("list_open_legs = %v %q", env, text)
+		t.Errorf("view open_legs = %v %q", env, text)
 	}
-	env, text = send(t, client, skill("get_robot", map[string]any{"fleetId": "AMR1", "manufacturer": "EMU", "serialNumber": "R1"}))
+	env, text = send(t, client, fleetState("robot", map[string]any{"fleetId": "AMR1", "manufacturer": "EMU", "serialNumber": "R1"}))
 	r, _ := env["data"].(map[string]any)["robot"].(map[string]any)
 	if r["robot"] != "EMU/R1" || r["state"] != "EXECUTE" || r["batteryPercent"] != 81.6 || r["nodeId"] != "P1" ||
 		r["lastSeenAt"] != "2026-11-20T08:00:00Z" || text != "Robot EMU/R1 is EXECUTE at 82%." {
-		t.Errorf("get_robot = %v %q", r, text)
+		t.Errorf("view robot = %v %q", r, text)
 	}
-	if _, text = send(t, client, skill("get_leg", map[string]any{"fleetId": "AMR1", "legId": "leg-1"})); text != "Leg leg-1 (C1, ST1 to ST2) is ASSIGNED." {
-		t.Errorf("get_leg summary = %q", text)
+	if _, text = send(t, client, fleetState("leg", map[string]any{"fleetId": "AMR1", "legId": "leg-1"})); text != "Leg leg-1 (C1, ST1 to ST2) is ASSIGNED." {
+		t.Errorf("view leg summary = %q", text)
 	}
 }
 
 func TestMissingArgumentsAreInvalid(t *testing.T) {
 	client := agent(t, busyReads{})
 	for name, part := range map[string]*a2a.Part{
-		"no fleetId":         skill("get_fleet", map[string]any{}),
-		"no legId":           skill("get_leg", map[string]any{"fleetId": "AMR1"}),
-		"no serialNumber":    skill("get_robot", map[string]any{"fleetId": "AMR1", "manufacturer": "EMU"}),
-		"arguments an array": a2a.NewDataPart(map[string]any{"skill": "get_fleet", "arguments": []any{"AMR1"}}),
+		"no fleetId":         fleetState("fleet", map[string]any{}),
+		"no legId":           fleetState("leg", map[string]any{"fleetId": "AMR1"}),
+		"no serialNumber":    fleetState("robot", map[string]any{"fleetId": "AMR1", "manufacturer": "EMU"}),
+		"arguments an array": a2a.NewDataPart(map[string]any{"skill": "read_fleet_state", "arguments": []any{"AMR1"}}),
 	} {
 		if env, _ := send(t, client, part); problemType(env) != "invalid-argument" || env["skill"] == "" {
 			t.Errorf("%s: envelope %v, want invalid-argument naming the skill", name, env)
@@ -109,9 +109,9 @@ func TestMissingArgumentsAreInvalid(t *testing.T) {
 func TestAnUnexpectedReadErrorIsAnInternalErrorOnEverySkill(t *testing.T) {
 	client := agent(t, brokenReads{})
 	for _, part := range []*a2a.Part{
-		skill("get_fleet", map[string]any{"fleetId": "AMR1"}), skill("list_open_legs", map[string]any{"fleetId": "AMR1"}),
-		skill("get_leg", map[string]any{"fleetId": "AMR1", "legId": "leg-1"}),
-		skill("get_robot", map[string]any{"fleetId": "AMR1", "manufacturer": "EMU", "serialNumber": "R1"}),
+		fleetState("fleet", map[string]any{"fleetId": "AMR1"}), fleetState("open_legs", map[string]any{"fleetId": "AMR1"}),
+		fleetState("leg", map[string]any{"fleetId": "AMR1", "legId": "leg-1"}),
+		fleetState("robot", map[string]any{"fleetId": "AMR1", "manufacturer": "EMU", "serialNumber": "R1"}),
 	} {
 		env, text := send(t, client, part)
 		raw, _ := json.Marshal(env)
