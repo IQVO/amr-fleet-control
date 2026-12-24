@@ -109,3 +109,12 @@ func problemType(env map[string]any) string {
 	s, _ := p["type"].(string)
 	return s
 }
+
+// fleetState is a read_fleet_state request: args plus the view that selects the read.
+func fleetState(view string, args map[string]any) *a2a.Part {
+	withView := map[string]any{"view": view}
+	for k, v := range args {
+		withView[k] = v
+	}
+	return skill("read_fleet_state", withView)
+}

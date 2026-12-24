@@ -123,7 +123,7 @@ closing is `409 area-already-closing` (RETRYABLE): reopen the first closure, or 
 **Read.** `GET /fleets/{fleetId}/area-closures/{closureId}` reads one closure, `GET /fleets/{fleetId}/area-closures`
 lists every closure of the fleet by area id (a reopened area keeps its row, status `OPEN`), and `GET /fleets/{fleetId}`
 shows `areas[].closure` while an area is `CLEARING` or `CLOSED`. The same reads are the MCP tools `get_area_closure`
-and `list_area_closures` and the A2A skills of the same names. `robots_inside` of a closure lists the robots holding an
+and `list_area_closures`; the A2A skill `read_area_closures` reads one closure (with `closureId`) or the list (without). `robots_inside` of a closure lists the robots holding an
 element of the area and the robots standing in it, online or not; `areas[].robots_inside` of the fleet read lists only the
 robots holding an element, so the two can differ.
 

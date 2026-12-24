@@ -72,3 +72,17 @@ func TestTheRequestLogRunsInsideTheSpanAndOutsideRecover(t *testing.T) {
 		t.Fatalf("panic request log = %+v, want level ERROR status 500", line)
 	}
 }
+
+// The liveness probe is never traced: the kubelet hits /healthz every few
+// seconds per pod, and probes must stay out of traces (and the RED histogram).
+func TestTheLivenessProbeIsNotTraced(t *testing.T) {
+	sr := tracetest.NewSpanRecorder()
+	prev := otel.GetTracerProvider()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(sr)))
+	t.Cleanup(func() { otel.SetTracerProvider(prev) })
+	h := ahttp.NewRouter(&ahttp.Server{Service: nil}, slog.New(&requestLines{}))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/healthz", nil))
+	if spans := sr.Ended(); len(spans) != 0 {
+		t.Fatalf("/healthz produced %d spans, want none: probes must stay out of traces", len(spans))
+	}
+}

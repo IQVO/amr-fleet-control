@@ -58,13 +58,13 @@ func spanValues(s sdktrace.ReadOnlySpan) string {
 func TestEverySkillRunIsOneSpanWithTheAuthority(t *testing.T) {
 	sr := recordSpans(t)
 	client := agent(t, fakeReads{})
-	send(t, client, skill("get_leg", map[string]any{"fleetId": "AMR1", "legId": "leg-1"}))
-	send(t, client, skill("get_leg", map[string]any{"fleetId": "AMR1", "legId": "leg-raw-id-9"}))
+	send(t, client, fleetState("leg", map[string]any{"fleetId": "AMR1", "legId": "leg-1"}))
+	send(t, client, fleetState("leg", map[string]any{"fleetId": "AMR1", "legId": "leg-raw-id-9"}))
 	spans := skillSpans(sr)
-	if len(spans) != 2 || spans[0].Name() != "a2a.skill get_leg" || spans[1].Name() != "a2a.skill get_leg" {
-		t.Fatalf("skill spans = %v, want two a2a.skill get_leg", spanNames(spans))
+	if len(spans) != 2 || spans[0].Name() != "a2a.skill read_fleet_state" || spans[1].Name() != "a2a.skill read_fleet_state" {
+		t.Fatalf("skill spans = %v, want two a2a.skill read_fleet_state", spanNames(spans))
 	}
-	assertSkillAttributes(t, spans, "get_leg")
+	assertSkillAttributes(t, spans, "read_fleet_state")
 	if spans[0].Status().Code != codes.Unset || len(spans[0].Events()) != 0 {
 		t.Errorf("the answered run = %+v %v", spans[0].Status(), spans[0].Events())
 	}

@@ -30,12 +30,12 @@ func dataOf(env map[string]any) map[string]any {
 	return d
 }
 
-func TestGetAreaClosureAnswersEachOfTwoClosuresWithItsSummary(t *testing.T) {
+func TestReadAreaClosuresWithAnIdAnswersEachOfTwoClosuresWithItsSummary(t *testing.T) {
 	client := agent(t, fakeReads{})
 	for i, c := range []struct{ id, text string }{{"cl-1", "Closure cl-1 of area A1 is CLEARING."}, {"cl-2", "Closure cl-2 of area A2 is CLOSED."}} {
-		env, text := send(t, client, skill("get_area_closure", map[string]any{"fleetId": "AMR1", "closureId": c.id}))
-		if env["skill"] != "get_area_closure" || !reflect.DeepEqual(dataOf(env)["closure"], wantA2AClosures()[i]) || text != c.text {
-			t.Errorf("get_area_closure %s = %v %q, want %v %q", c.id, env, text, wantA2AClosures()[i], c.text)
+		env, text := send(t, client, skill("read_area_closures", map[string]any{"fleetId": "AMR1", "closureId": c.id}))
+		if env["skill"] != "read_area_closures" || !reflect.DeepEqual(dataOf(env)["closure"], wantA2AClosures()[i]) || text != c.text {
+			t.Errorf("read_area_closures %s = %v %q, want %v %q", c.id, env, text, wantA2AClosures()[i], c.text)
 		}
 	}
 }
@@ -46,18 +46,18 @@ func (noClosures) Closures(context.Context, string) ([]usecases.ClosureView, err
 	return []usecases.ClosureView{}, nil
 }
 
-func TestListAreaClosuresAnswersBothAndAnEmptyListWhenThereAreNone(t *testing.T) {
-	env, text := send(t, agent(t, fakeReads{}), skill("list_area_closures", map[string]any{"fleetId": "AMR1"}))
+func TestReadAreaClosuresWithoutAnIdAnswersBothAndAnEmptyListWhenThereAreNone(t *testing.T) {
+	env, text := send(t, agent(t, fakeReads{}), skill("read_area_closures", map[string]any{"fleetId": "AMR1"}))
 	if !reflect.DeepEqual(dataOf(env), map[string]any{"closures": wantA2AClosures()}) || text != "2 area closures." {
 		t.Fatalf("list = %v %q", env, text)
 	}
-	env, text = send(t, agent(t, noClosures{}), skill("list_area_closures", map[string]any{"fleetId": "AMR1"}))
+	env, text = send(t, agent(t, noClosures{}), skill("read_area_closures", map[string]any{"fleetId": "AMR1"}))
 	if closures, ok := dataOf(env)["closures"].([]any); !ok || closures == nil || len(closures) != 0 || text != "0 area closures." {
 		t.Fatalf("none = %v %q, want closures: []", env, text)
 	}
 }
 
-func TestTheClosureSkillsAnswerTheirProblems(t *testing.T) {
+func TestTheClosureSkillAnswersItsProblems(t *testing.T) {
 	client := agent(t, fakeReads{})
 	for _, c := range []struct {
 		skill  string
@@ -66,18 +66,19 @@ func TestTheClosureSkillsAnswerTheirProblems(t *testing.T) {
 		code   string
 		detail string
 	}{
-		{"get_area_closure", map[string]any{"fleetId": "AMR9", "closureId": "cl-1"}, "not-found", "fleet-not-found", "fleet not found"},
-		{"get_area_closure", map[string]any{"fleetId": "AMR1", "closureId": "cl-9"}, "not-found", "closure-not-found", "closure not found"},
-		{"get_area_closure", map[string]any{"fleetId": "AMR1"}, "invalid-argument", "invalid-argument", "closureId is required"},
-		{"get_area_closure", map[string]any{"fleetId": "AMR1", "closureId": "cl-1", "extra": 1}, "invalid-argument", "invalid-argument", ""},
-		{"list_area_closures", map[string]any{"fleetId": "AMR9"}, "not-found", "fleet-not-found", "fleet not found"},
-		{"list_area_closures", map[string]any{"fleetId": "AMR1", "closureId": "cl-1"}, "", "", ""},
-		{"list_area_closures", map[string]any{}, "invalid-argument", "invalid-argument", "fleetId is required"},
+		{"read_area_closures", map[string]any{"fleetId": "AMR9", "closureId": "cl-1"}, "not-found", "fleet-not-found", "fleet not found"},
+		{"read_area_closures", map[string]any{"fleetId": "AMR1", "closureId": "cl-9"}, "not-found", "closure-not-found", "closure not found"},
+		{"read_area_closures", map[string]any{"fleetId": "AMR1", "closureId": ""}, "invalid-argument", "invalid-argument", "closureId must not be empty"},
+		{"read_area_closures", map[string]any{"fleetId": "AMR1", "closureId": "cl-1", "extra": 1}, "invalid-argument", "invalid-argument", ""},
+		{"read_area_closures", map[string]any{"fleetId": "AMR9"}, "not-found", "fleet-not-found", "fleet not found"},
+		{"read_area_closures", map[string]any{"fleetId": "AMR1", "closureId": "cl-1"}, "", "", ""},
+		{"read_area_closures", map[string]any{"fleetId": "AMR1", "view": "fleet"}, "invalid-argument", "invalid-argument", ""},
+		{"read_area_closures", map[string]any{}, "invalid-argument", "invalid-argument", "fleetId is required"},
 	} {
 		env, _ := send(t, client, skill(c.skill, c.args))
 		p, _ := env["problem"].(map[string]any)
 		if c.typ == "" {
-			if p != nil { // a closureId on the list is an argument every skill decodes: it is ignored, not refused
+			if p != nil { // a closureId selects the one-closure read
 				t.Errorf("%s %v = problem %v", c.skill, c.args, p)
 			}
 			continue
@@ -90,7 +91,7 @@ func TestTheClosureSkillsAnswerTheirProblems(t *testing.T) {
 
 func TestGetFleetShowsTheClosureOfAnAreaAndRobotsShowTheWaitAtIt(t *testing.T) {
 	two := twoRobotReads{}
-	env, _ := send(t, agent(t, two), skill("get_fleet", map[string]any{"fleetId": "AMR1"}))
+	env, _ := send(t, agent(t, two), fleetState("fleet", map[string]any{"fleetId": "AMR1"}))
 	fleet := dataOf(env)["fleet"].(map[string]any)
 	areas := fleet["areas"].([]any)
 	if _, has := areas[0].(map[string]any)["closure"]; has {
@@ -107,13 +108,13 @@ func TestGetFleetShowsTheClosureOfAnAreaAndRobotsShowTheWaitAtIt(t *testing.T) {
 	if _, has := robots[1].(map[string]any)["waitingForArea"]; has {
 		t.Errorf("R2 waits for nothing: %v", robots[1])
 	}
-	one, _ := send(t, agent(t, two), skill("get_robot", map[string]any{"fleetId": "AMR1", "manufacturer": "EMU", "serialNumber": "R1"}))
+	one, _ := send(t, agent(t, two), fleetState("robot", map[string]any{"fleetId": "AMR1", "manufacturer": "EMU", "serialNumber": "R1"}))
 	if got := dataOf(one)["robot"].(map[string]any)["waitingForArea"]; !reflect.DeepEqual(got, wantWait) {
-		t.Errorf("get_robot waitingForArea = %v, want %v", got, wantWait)
+		t.Errorf("view robot waitingForArea = %v, want %v", got, wantWait)
 	}
-	quiet, _ := send(t, agent(t, two), skill("get_robot", map[string]any{"fleetId": "AMR1", "manufacturer": "EMU", "serialNumber": "R2"}))
+	quiet, _ := send(t, agent(t, two), fleetState("robot", map[string]any{"fleetId": "AMR1", "manufacturer": "EMU", "serialNumber": "R2"}))
 	if _, has := dataOf(quiet)["robot"].(map[string]any)["waitingForArea"]; has {
-		t.Errorf("get_robot R2 = %v", quiet)
+		t.Errorf("view robot R2 = %v", quiet)
 	}
 }
 
@@ -140,22 +141,21 @@ func waitingRobot(serial string) usecases.RobotView {
 		WaitingForArea: &usecases.WaitingView{AreaID: "A1", NodeID: "S0", Since: at0.Add(time.Second), ClosureID: "cl-1", ClosureStatus: "CLEARING"}}
 }
 
-func TestTheClosureSkillsAreInTheCardWithExamplesAndEveryRunIsOneSpan(t *testing.T) {
+func TestTheClosureSkillIsInTheCardWithExamplesAndEveryRunIsOneSpan(t *testing.T) {
 	sr := recordSpans(t)
 	client := agent(t, fakeReads{})
-	send(t, client, skill("get_area_closure", map[string]any{"fleetId": "AMR1", "closureId": "cl-1"}))
-	send(t, client, skill("list_area_closures", map[string]any{"fleetId": "AMR1"}))
-	send(t, client, skill("get_area_closure", map[string]any{"fleetId": "AMR1", "closureId": "cl-raw-id-9"}))
+	send(t, client, skill("read_area_closures", map[string]any{"fleetId": "AMR1", "closureId": "cl-1"}))
+	send(t, client, skill("read_area_closures", map[string]any{"fleetId": "AMR1"}))
+	send(t, client, skill("read_area_closures", map[string]any{"fleetId": "AMR1", "closureId": "cl-raw-id-9"}))
 	spans := skillSpans(sr)
-	if got := spanNames(spans); !reflect.DeepEqual(got, []string{"a2a.skill get_area_closure", "a2a.skill list_area_closures", "a2a.skill get_area_closure"}) {
+	if got := spanNames(spans); !reflect.DeepEqual(got, []string{"a2a.skill read_area_closures", "a2a.skill read_area_closures", "a2a.skill read_area_closures"}) {
 		t.Fatalf("spans = %v", got)
 	}
-	assertSkillAttributes(t, spans[0:1], "get_area_closure")
-	assertSkillAttributes(t, spans[1:2], "list_area_closures")
+	assertSkillAttributes(t, spans, "read_area_closures")
 	if spans[2].Status().Description != "closure-not-found" || strings.Contains(spanValues(spans[2]), "cl-raw-id-9") {
 		t.Errorf("the failed run = %+v values %q", spans[2].Status(), spanValues(spans[2]))
 	}
-	for _, id := range []string{skillGetAreaClosure, skillListAreaClosures} {
+	for _, id := range []string{skillAreaClosures} {
 		if !offered(id) {
 			t.Errorf("%s is not offered", id)
 		}
@@ -182,15 +182,15 @@ func (r *spyReads) Closures(ctx context.Context, fleetID string) ([]usecases.Clo
 }
 
 // One closure is read by its id, the list by the list read: neither filters the other's answer.
-func TestEachClosureSkillCallsItsOwnRead(t *testing.T) {
+func TestEachClosureReadCallsItsOwnUseCase(t *testing.T) {
 	spy := &spyReads{}
 	client := agent(t, spy)
-	send(t, client, skill("get_area_closure", map[string]any{"fleetId": "AMR1", "closureId": "cl-1"}))
+	send(t, client, skill("read_area_closures", map[string]any{"fleetId": "AMR1", "closureId": "cl-1"}))
 	if spy.closure != 1 || spy.closures != 0 {
-		t.Fatalf("get_area_closure: Closure %d times, Closures %d times, want 1 and 0", spy.closure, spy.closures)
+		t.Fatalf("closureId given: Closure %d times, Closures %d times, want 1 and 0", spy.closure, spy.closures)
 	}
-	send(t, client, skill("list_area_closures", map[string]any{"fleetId": "AMR1"}))
+	send(t, client, skill("read_area_closures", map[string]any{"fleetId": "AMR1"}))
 	if spy.closure != 1 || spy.closures != 1 {
-		t.Fatalf("list_area_closures: Closure %d times, Closures %d times, want 1 and 1", spy.closure, spy.closures)
+		t.Fatalf("closureId absent: Closure %d times, Closures %d times, want 1 and 1", spy.closure, spy.closures)
 	}
 }
