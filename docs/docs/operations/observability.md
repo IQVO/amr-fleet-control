@@ -8,7 +8,8 @@ description: "Tier 1 OpenTelemetry in all three binaries, the amr_fleet_control.
 # Observability
 
 amr-fleet-control adopts the fleet observability standard from its first release
-([ADR 0005](/docs/adr/0005-adopt-the-fleet-observability-standard), outbound-shipping ADR 0008).
+([ADR 0005](/docs/adr/0005-adopt-the-fleet-observability-standard), outbound-shipping ADR 0008), amended by
+[ADR 0010](/docs/adr/0010-observability-standard-v2).
 
 ## Tier 1 (every binary)
 
@@ -18,7 +19,10 @@ amr-fleet-control adopts the fleet observability standard from its first release
 | Resource | `service.name` (`OTEL_SERVICE_NAME`; defaults `amr-fleet-control`, `amr-fleet-control-mcp`, `amr-fleet-control-a2a`), `service.version` (`SERVICE_VERSION`, default `dev`), `deployment.environment.name` (`ENVIRONMENT`, default `local`). |
 | Propagation | W3C trace context and baggage. |
 | Runtime | Go runtime metrics. |
-| HTTP | otelchi server spans named after the chi route, `http.server.request.duration` and (cmd/api) `http.server.active_requests`. Middleware order in `cmd/api`: RequestID, otelchi, request duration, active requests, request log, recoverPanic. |
+| HTTP | otelchi server spans named after the chi route, `http.server.request.duration` and (cmd/api) `http.server.active_requests`. One chain in all three servers: RequestID, otelchi, request duration, active requests, request log, recoverer. `/healthz` and `/readyz` produce no span, metric or log line. |
+| Postgres | otelpgx spans (no parameter values; errors reduced to SQLSTATE) and pool statistics. |
+| Kafka | One producer span per published message. |
+| MQTT | A consumer span `process vda5050/v3/+/+/<name>` per applied robot message; a producer span `send ...` per command. |
 | Logs | JSON on stdout; every line written under a span carries `trace_id` and `span_id`. The access log line has `method`, `path`, `status`, `duration_ms`, `bytes`, `request_id`. |
 
 ## Tier 2: the leg counter
@@ -31,16 +35,16 @@ A rolled-back unit records nothing. A cancelled leg counts `failed` / `CANCELLED
 
 ## Traces across the outbox
 
-A fact written in an HTTP request's own unit of work carries that request's `traceparent` header on its outbox row
-(after the CloudEvents `content-type` header), and the relay forwards the stored headers as they are, so the
-consumer's span joins the request's trace. Facts from the tick and from robot messages carry none: MQTT carries no
-W3C context, so a consumer's span for those facts is a root. The relay starts no publish span of its own.
+A fact written under a span (an HTTP request or a robot message) carries its `traceparent` header on its outbox row,
+after the CloudEvents `content-type` header. The relay starts a producer span as a child of it and sends that span's
+`traceparent`. A fact from the tick stores none and is published unchanged; its producer span starts a trace. MQTT
+carries no W3C context, so a robot message always starts a new trace.
 
 ## The agent surfaces
 
 | Surface | Span | Attributes |
 | --- | --- | --- |
-| `cmd/mcp` | `mcp.tool <name>` per tool call | `gen_ai.operation.name` = `execute_tool`, `gen_ai.tool.name`, `warehouse.authority` = `L1`; a failed call records the error's slug only and marks the span `Error` |
+| `cmd/mcp` | `mcp.tool <name>` per tool call, refused calls included (`unknown` for a name the server does not offer) | `gen_ai.operation.name` = `execute_tool`, `gen_ai.tool.name`, `warehouse.authority` = `L1`; a failed call records the error's slug only and marks the span `Error` |
 | `cmd/a2a` | `a2a.skill <id>` per run (`unknown` for a skill the card does not offer) | `a2a.skill`, `gen_ai.operation.name` = `execute_tool`, `gen_ai.tool.name`, `warehouse.authority` = `L1`; a problem answer records its `code` only and marks the span `Error` |
 
 ## Kong RED metrics

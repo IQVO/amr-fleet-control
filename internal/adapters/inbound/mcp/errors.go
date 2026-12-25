@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/IQVO/amr-fleet-control/internal/application/errdesc"
 	"github.com/IQVO/amr-fleet-control/internal/application/usecases"
 	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
 )
@@ -31,22 +32,12 @@ func toolError(slug, detail string) error {
 	return toolErr{slug: slug, detail: detail}
 }
 
-// slugOf names a tool error by its catalogue slug only. carry (Task 18 review M3): spans record the
-// slug, never the detail, which for a not-found echoes the raw model input.
-func slugOf(err error) string {
-	var te toolErr
-	if errors.As(err, &te) {
-		return te.slug
-	}
-	return "internal-error"
-}
-
 func mapError(ctx context.Context, err error) error {
 	for _, e := range errorCatalogue {
 		if errors.Is(err, e.target) {
 			return toolError(e.slug, err.Error())
 		}
 	}
-	slog.ErrorContext(ctx, "mcp tool failed with an unexpected error", "error", logReplacer.Replace(err.Error()))
+	slog.ErrorContext(ctx, "mcp tool failed with an unexpected error", "error", errdesc.Describe(err))
 	return toolError("internal-error", "an unexpected internal error occurred")
 }

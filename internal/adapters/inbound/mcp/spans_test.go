@@ -159,3 +159,17 @@ func TestAFailedCallSpanCarriesTheSlugNotTheRawId(t *testing.T) {
 		}
 	}
 }
+
+// A call the SDK refuses before any handler still has its span, under a bounded name.
+func TestARefusedToolCallIsASpan(t *testing.T) {
+	sr := recordSpans(t)
+	s := session(t)
+	_, _ = s.CallTool(context.Background(), &sdk.CallToolParams{Name: "drop_" + strings.Repeat("x", 64)})
+	_, _ = s.CallTool(context.Background(), &sdk.CallToolParams{Name: "get_leg", Arguments: map[string]any{"fleetId": 1}})
+	for _, name := range []string{"mcp.tool unknown", "mcp.tool get_leg"} {
+		spans := spansNamed(sr, name)
+		if len(spans) != 1 || spans[0].Status().Code != codes.Error || spans[0].Status().Description != "invalid-request" {
+			t.Errorf("%s: spans = %+v", name, spans)
+		}
+	}
+}

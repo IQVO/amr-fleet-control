@@ -25,12 +25,11 @@ func TestTheRouterIsNamedAfterTheConfiguredServiceName(t *testing.T) {
 	if srv.ReadHeaderTimeout <= 0 {
 		t.Fatalf("ReadHeaderTimeout = %v, want a bound", srv.ReadHeaderTimeout)
 	}
-	// /healthz is excluded from tracing (probe noise), so the readiness probe —
-	// which stays traced — carries this check.
+	// The probes are excluded from tracing, so an unknown path carries this check.
 	rec := httptest.NewRecorder()
-	srv.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("/readyz = %d", rec.Code)
+	srv.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/nope", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("/nope = %d", rec.Code)
 	}
 	spans := sr.Ended()
 	if len(spans) != 1 {
