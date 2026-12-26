@@ -19,3 +19,4 @@ sidebar_position: 0
 | [0007](0007-traffic-areas-their-limits-and-the-safety-state.md) | Traffic areas, their limits and the safety state | Accepted (2026-12-03) |
 | [0008](0008-area-closures.md) | Area closures | Accepted (2026-12-05) |
 | [0009](0009-two-goal-shaped-a2a-skills.md) | Two goal-shaped A2A skills | Accepted (2026-12-20); supersedes the A2A skill list of ADR 0006 |
+| [0010](0010-observability-standard-v2.md) | Fleet observability standard v2 | Accepted (2026-12-25); amends ADR 0005 |

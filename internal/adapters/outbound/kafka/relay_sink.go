@@ -6,6 +6,7 @@ import (
 	"time"
 
 	kafkago "github.com/segmentio/kafka-go"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/IQVO/amr-fleet-control/internal/application/outbox"
 )
@@ -63,10 +64,16 @@ func (s *RelaySink) Send(ctx context.Context, msgs ...outbox.Message) error {
 		}
 		out[i] = kafkago.Message{Topic: m.Topic, Key: m.Key, Value: m.Value, Headers: headers}
 	}
+	spans := make([]trace.Span, len(out))
+	for i := range out {
+		spans[i] = startPublish(ctx, &out[i])
+	}
 	bctx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
-	if err := s.writer.WriteMessages(bctx, out...); err != nil {
-		return fmt.Errorf("kafka relay sink: write %d message(s): %w", len(out), err)
+	err := s.writer.WriteMessages(bctx, out...)
+	endPublish(spans, err)
+	if err != nil {
+		return publishError{fmt.Errorf("kafka relay sink: write %d message(s): %w", len(out), err), spans[0].SpanContext()}
 	}
 	return nil
 }

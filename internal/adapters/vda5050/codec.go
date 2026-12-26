@@ -86,11 +86,11 @@ func ParseTopic(topic string) (robot.ID, string, bool) {
 
 func header(h Header) (robot.ID, time.Time, error) {
 	if h.Version != Version || h.Manufacturer == "" || h.SerialNumber == "" {
-		return robot.ID{}, time.Time{}, fmt.Errorf("%w: version %q, robot %q/%q", ErrInvalidMessage, h.Version, h.Manufacturer, h.SerialNumber)
+		return robot.ID{}, time.Time{}, fmt.Errorf("%w: unsupported version, or no manufacturer or serialNumber", ErrInvalidMessage)
 	}
 	at, err := time.Parse(TimeLayout, h.Timestamp)
 	if err != nil {
-		return robot.ID{}, time.Time{}, fmt.Errorf("%w: timestamp %q", ErrInvalidMessage, h.Timestamp)
+		return robot.ID{}, time.Time{}, fmt.Errorf("%w: %w", ErrInvalidMessage, err)
 	}
 	return robot.ID{Manufacturer: h.Manufacturer, SerialNumber: h.SerialNumber}, at.UTC(), nil
 }
@@ -99,7 +99,7 @@ func header(h Header) (robot.ID, time.Time, error) {
 func DecodeState(b []byte) (vda.State, error) {
 	var s State
 	if err := json.Unmarshal(b, &s); err != nil {
-		return vda.State{}, fmt.Errorf("%w: %v", ErrInvalidMessage, err)
+		return vda.State{}, fmt.Errorf("%w: %w", ErrInvalidMessage, err)
 	}
 	id, at, err := header(s.Header)
 	if err != nil {
@@ -151,7 +151,7 @@ func states(in []ActionState) []robot.ActionState {
 func DecodeConnection(b []byte) (vda.Connection, error) {
 	var c Connection
 	if err := json.Unmarshal(b, &c); err != nil {
-		return vda.Connection{}, fmt.Errorf("%w: %v", ErrInvalidMessage, err)
+		return vda.Connection{}, fmt.Errorf("%w: %w", ErrInvalidMessage, err)
 	}
 	id, at, err := header(c.Header)
 	if err != nil {
@@ -159,7 +159,7 @@ func DecodeConnection(b []byte) (vda.Connection, error) {
 	}
 	state, err := robot.ParseConnection(c.ConnectionState)
 	if err != nil {
-		return vda.Connection{}, fmt.Errorf("%w: %v", ErrInvalidMessage, err)
+		return vda.Connection{}, fmt.Errorf("%w: unknown connectionState", ErrInvalidMessage)
 	}
 	return vda.Connection{Robot: id, State: state, At: at}, nil
 }
@@ -168,7 +168,7 @@ func DecodeConnection(b []byte) (vda.Connection, error) {
 func DecodeFactsheet(b []byte) (vda.Factsheet, error) {
 	var f Factsheet
 	if err := json.Unmarshal(b, &f); err != nil {
-		return vda.Factsheet{}, fmt.Errorf("%w: %v", ErrInvalidMessage, err)
+		return vda.Factsheet{}, fmt.Errorf("%w: %w", ErrInvalidMessage, err)
 	}
 	id, _, err := header(f.Header)
 	if err != nil {

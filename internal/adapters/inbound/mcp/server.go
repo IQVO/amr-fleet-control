@@ -27,6 +27,7 @@ const instructions = "AMR Fleet Control of the warehouse WCS tier (read-only): t
 // NewServer builds the MCP server.
 func NewServer(deps Deps) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: serverName, Version: serverVersion}, &mcp.ServerOptions{Instructions: instructions})
+	server.AddReceivingMiddleware(traceToolCalls)
 	deps.registerTools(server)
 	deps.registerResources(server)
 	deps.registerPrompts(server)

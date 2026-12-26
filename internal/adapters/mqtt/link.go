@@ -9,6 +9,7 @@ import (
 	"time"
 
 	pahomqtt "github.com/eclipse/paho.mqtt.golang"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/IQVO/amr-fleet-control/internal/adapters/vda5050"
 	"github.com/IQVO/amr-fleet-control/internal/application/vda"
@@ -137,14 +138,14 @@ func (l *FleetLink) runTicks(ctx context.Context) {
 
 func (l *FleetLink) tick(ctx context.Context) {
 	if err := l.up.Tick(ctx); err != nil {
-		l.log.Error("fleet tick failed", "error", err)
+		l.log.ErrorContext(ctx, "fleet tick failed", "error", describe(err))
 	}
 }
 
 func (l *FleetLink) dispatch(ctx context.Context, topic string, payload []byte) {
 	id, name, ok := vda5050.ParseTopic(topic)
 	if !ok {
-		l.log.Warn("message on an unexpected topic ignored", "topic", topic)
+		l.log.Warn("message on an unexpected topic ignored", "topic", lineBreaks.Replace(topic))
 		return
 	}
 	// carry (Task 11 review): a zero-length payload is how a retained message is cleared.
@@ -152,8 +153,14 @@ func (l *FleetLink) dispatch(ctx context.Context, topic string, payload []byte) 
 		l.log.Debug("empty payload ignored (a cleared retained message)", "topic", topic)
 		return
 	}
+	if !consumed(name) {
+		return
+	}
+	ctx, span := startSpan(ctx, "process", name, trace.SpanKindConsumer, id)
+	defer span.End()
 	if err := l.apply(ctx, id, name, payload); err != nil {
-		l.log.Error("robot message not applied", "topic", topic, "error", err)
+		fail(span, err)
+		l.log.ErrorContext(ctx, "robot message not applied", "topic", lineBreaks.Replace(topic), "error", describe(err))
 	}
 }
 
@@ -195,7 +202,7 @@ func (l *FleetLink) apply(ctx context.Context, id robot.ID, name string, payload
 // review): applying it would move the header's robot on another robot's report.
 func sameRobot(topic, header robot.ID) error {
 	if topic != header {
-		return fmt.Errorf("%w: topic robot %s, header robot %s", vda5050.ErrInvalidMessage, topic.Key(), header.Key())
+		return fmt.Errorf("%w: topic robot %s, header robot %s", vda5050.ErrInvalidMessage, lineBreaks.Replace(topic.Key()), lineBreaks.Replace(header.Key()))
 	}
 	return nil
 }

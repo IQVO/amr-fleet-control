@@ -12,6 +12,7 @@ import (
 	"syscall"
 
 	"github.com/IQVO/amr-fleet-control/internal/adapters/outbound/telemetry"
+	"github.com/IQVO/amr-fleet-control/internal/application/errdesc"
 )
 
 func main() { os.Exit(boot(os.Stdout, os.Getenv)) }
@@ -22,7 +23,7 @@ func main() { os.Exit(boot(os.Stdout, os.Getenv)) }
 func boot(w io.Writer, getenv func(string) string) int {
 	slog.SetDefault(newLoggerTo(w, "info"))
 	if err := runMain(w, getenv); err != nil {
-		slog.Error("amr-fleet-control exited with error", "error", err)
+		slog.Error("amr-fleet-control exited with error", "error", errdesc.Describe(err))
 		return 1
 	}
 	return 0

@@ -46,7 +46,7 @@ func (u *unit) applyClosure(c *closure.AreaClosure) {
 	a, ok := u.s.m.Area(c.AreaID())
 	if !ok {
 		if _, seen := missingAreaWarned.LoadOrStore(c.AreaID(), true); !seen {
-			u.s.d.Log.Warn("a closure row names an area the map does not have; it is ignored", "area", sanitizeLog(c.AreaID()))
+			u.s.d.Log.WarnContext(u.ctx, "a closure row names an area the map does not have; it is ignored", "area", sanitizeLog(c.AreaID()))
 		}
 		return
 	}
