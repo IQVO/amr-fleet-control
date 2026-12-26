@@ -37,6 +37,7 @@ import (
 	"github.com/IQVO/amr-fleet-control/internal/adapters/outbound/postgres"
 	"github.com/IQVO/amr-fleet-control/internal/adapters/outbound/system"
 	"github.com/IQVO/amr-fleet-control/internal/adapters/outbound/telemetry"
+	"github.com/IQVO/amr-fleet-control/internal/application/errdesc"
 	"github.com/IQVO/amr-fleet-control/internal/application/usecases"
 	mapfile "github.com/IQVO/amr-fleet-control/internal/config"
 )
@@ -55,7 +56,7 @@ func boot(w io.Writer, getenv func(string) string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, w, getenv); err != nil {
-		slog.Error("mcp server exited with error", "error", err)
+		slog.Error("mcp server exited with error", "error", errdesc.Describe(err))
 		return 1
 	}
 	return 0

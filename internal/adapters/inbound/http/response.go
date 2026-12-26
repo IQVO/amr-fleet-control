@@ -99,7 +99,7 @@ func recoverPanic(next http.Handler) http.Handler {
 			if err, ok := rec.(error); ok && errors.Is(err, http.ErrAbortHandler) {
 				panic(rec)
 			}
-			slog.ErrorContext(r.Context(), "handler panicked", "panic", logSafe(fmt.Sprint(rec)), "method", logSafe(r.Method), "path", logSafe(r.URL.Path))
+			slog.ErrorContext(r.Context(), "handler panicked", "panic", logSafe(panicText(rec)), "method", logSafe(r.Method), "path", logSafe(r.URL.Path))
 			writeProblem(w, r, internalProblem, "an unexpected error occurred")
 		}()
 		next.ServeHTTP(w, r)
@@ -108,3 +108,12 @@ func recoverPanic(next http.Handler) http.Handler {
 
 // logSafe strips CR and LF from a request-derived value before it is logged.
 func logSafe(s string) string { return strings.NewReplacer("\r", "", "\n", "").Replace(s) }
+
+// panicText is a recovered value for the log. An error is described without the
+// values its text may quote.
+func panicText(rec any) string {
+	if err, ok := rec.(error); ok {
+		return errdesc.Describe(err)
+	}
+	return fmt.Sprint(rec)
+}
