@@ -31,7 +31,7 @@ internal/application/vda, idempotency,     value types (VDA 5050 commands and me
 internal/application/usecases              one Service: RequestLeg, CancelLeg, HandleState/Connection/Factsheet,
                                              Tick, Recover, and the reads Leg, OpenLegs, Fleet, Robot
 internal/adapters/inbound/http             chi REST: routes, problem catalogue, Idempotency-Key, readiness
-internal/adapters/inbound/requestlog       the JSON access log
+internal/adapters/httpobs                  the HTTP observability chain and JSON access log
 internal/adapters/inbound/mcp, a2a         the read-only agent surfaces
 internal/adapters/vda5050                  VDA 5050 v3.0.0 messages (copied from the emulator) and the codec
 internal/adapters/mqtt                     paho client and the fleet link: inbox, worker, tick, ordered sender

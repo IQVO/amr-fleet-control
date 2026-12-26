@@ -7,9 +7,11 @@ import (
 	"time"
 
 	pahomqtt "github.com/eclipse/paho.mqtt.golang"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/IQVO/amr-fleet-control/internal/adapters/vda5050"
 	"github.com/IQVO/amr-fleet-control/internal/application/vda"
+	"github.com/IQVO/amr-fleet-control/internal/domain/robot"
 )
 
 // DownlinkSize is how many robot commands the link buffers for its sender.
@@ -18,22 +20,27 @@ const DownlinkSize = 1024
 // command is one robot command waiting for the sender. ruling P3-R10: encode takes the header
 // in the sender, right before the publish, so headerId order is wire order.
 type command struct {
-	topic  string
+	topic string
+	// name, robot and parent label the publish span; parent is the unit of work
+	// that asked for the command.
+	name   string
+	robot  robot.ID
+	parent trace.SpanContext
 	encode func(h *vda5050.Headers, at time.Time) ([]byte, error)
 }
 
 // SendOrder enqueues an order (ports.Downlink). ruling P3-R10: it never waits for the broker;
 // the use case enqueues in commit order and the one sender keeps that order on the wire.
-func (l *FleetLink) SendOrder(_ context.Context, o vda.Order) error {
-	return l.enqueue(command{topic: vda5050.Topic(o.Robot.Manufacturer, o.Robot.SerialNumber, "order"),
+func (l *FleetLink) SendOrder(ctx context.Context, o vda.Order) error {
+	return l.enqueue(command{name: "order", robot: o.Robot, parent: trace.SpanContextFromContext(ctx), topic: vda5050.Topic(o.Robot.Manufacturer, o.Robot.SerialNumber, "order"),
 		encode: func(h *vda5050.Headers, at time.Time) ([]byte, error) {
 			return vda5050.EncodeOrder(o, h.Next("order", o.Robot, at))
 		}})
 }
 
 // SendInstantActions enqueues instant actions (ports.Downlink), like SendOrder.
-func (l *FleetLink) SendInstantActions(_ context.Context, a vda.InstantActions) error {
-	return l.enqueue(command{topic: vda5050.Topic(a.Robot.Manufacturer, a.Robot.SerialNumber, "instantActions"),
+func (l *FleetLink) SendInstantActions(ctx context.Context, a vda.InstantActions) error {
+	return l.enqueue(command{name: "instantActions", robot: a.Robot, parent: trace.SpanContextFromContext(ctx), topic: vda5050.Topic(a.Robot.Manufacturer, a.Robot.SerialNumber, "instantActions"),
 		encode: func(h *vda5050.Headers, at time.Time) ([]byte, error) {
 			return vda5050.EncodeInstantActions(a, h.Next("instantActions", a.Robot, at))
 		}})
@@ -83,12 +90,15 @@ func (l *FleetLink) send(ctx context.Context, c command) bool {
 	if !l.awaitOpen(ctx) {
 		return false
 	}
+	ctx, span := startSpan(trace.ContextWithSpanContext(ctx, c.parent), "send", c.name, trace.SpanKindProducer, c.robot)
+	defer span.End()
 	b, err := c.encode(l.headers, l.now())
 	if err == nil {
 		err = l.pub(c.topic, b)
 	}
 	if err != nil {
-		l.log.Warn("robot command not sent; an unacknowledged order is resent by the tick (so are a cancelOrder and a stopCharging)", "topic", c.topic, "error", err)
+		fail(span, err)
+		l.log.WarnContext(ctx, "robot command not sent; an unacknowledged order is resent by the tick (so are a cancelOrder and a stopCharging)", "topic", c.topic, "error", describe(err))
 	}
 	return true
 }

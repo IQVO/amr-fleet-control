@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/IQVO/amr-fleet-control/internal/application/errdesc"
 	"github.com/IQVO/amr-fleet-control/internal/application/idempotency"
 	"github.com/IQVO/amr-fleet-control/internal/application/ports"
 )
@@ -218,7 +219,7 @@ func (m *Idempotency) finishRefused(w http.ResponseWriter, r *http.Request, key,
 		err = m.Store.Save(r.Context(), rec, m.notBefore())
 	}
 	if err != nil {
-		m.Logger.WarnContext(r.Context(), "idempotency: refusal not stored", "error", logSafe(err.Error()))
+		m.Logger.WarnContext(r.Context(), "idempotency: refusal not stored", "error", errdesc.Describe(err))
 		flush(w, out)
 		return
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/IQVO/amr-fleet-control/internal/application/errdesc"
 	"github.com/IQVO/amr-fleet-control/internal/application/usecases"
 )
 
@@ -58,7 +59,7 @@ func problemFromUseCase(ctx context.Context, err error) *problem {
 			return &p
 		}
 	}
-	slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(err.Error()))
+	slog.ErrorContext(ctx, "a2a skill failed", "error", errdesc.Describe(err))
 	return &problem{Type: "internal-error", Code: "internal-error", Title: "Internal error", Detail: "an unexpected internal error occurred", Status: 500}
 }
 

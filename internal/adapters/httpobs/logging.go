@@ -1,9 +1,7 @@
-// Package requestlog is the access-log middleware of the HTTP servers
-// (cmd/api's REST router and cmd/mcp's router). It is its own package, not a
-// file of internal/adapters/inbound/http, because the MCP read-only fitness
-// test forbids cmd/mcp importing any path containing inbound/http: the MCP
-// binary shares this logger without pulling in the REST adapter.
-package requestlog
+// Package httpobs is the one HTTP observability chain of the three servers
+// (REST, MCP, A2A). It is outside adapters/inbound/http because the agent
+// read-only fitness test forbids cmd/mcp and cmd/a2a importing that path.
+package httpobs
 
 import (
 	"log/slog"

@@ -34,7 +34,7 @@ Hexagonal, enforced by `internal/architecture/architecture_test.go` (arch-go):
     cmd/api, cmd/mcp, cmd/a2a       composition roots (REST + fleet link + relay; read-only MCP; read-only A2A)
     internal/domain/                fleetmap, robot, mission, capacity, dispatch
     internal/application/           ports, vda, usecases (one Service, every write in one fleet unit of work)
-    internal/adapters/inbound/      http, mcp, a2a, requestlog
+    internal/adapters/inbound/      http, mcp, a2a
     internal/adapters/vda5050, mqtt VDA 5050 v3 codec and the one ordered fleet link
     internal/adapters/outbound/     postgres, events, outbox relay, kafka, telemetry, memory (test doubles), system
 
